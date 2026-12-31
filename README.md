@@ -30,6 +30,7 @@ I haven’t had time to restore NetSprockets multiplayer from the OS 9 version y
 ### More documentation
 
 - [BUILD](BUILD.md) – How to build the game from source
+- [WEB](WEB.md) – How to build and host the web version
 - [CHANGELOG](CHANGELOG.md) – Cro-Mag Rally version history
 - [LICENSE](LICENSE.md) – Licensing info (see also below)
 - [SECRETS](SECRETS.md) – Cheat codes!
