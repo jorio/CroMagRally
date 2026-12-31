@@ -31,6 +31,13 @@ option(USE_GLES2_SHIM "Render with OpenGL ES 2 instead of desktop OpenGL" OFF)
 
 option(SANITIZE "Build with asan/ubsan" OFF)
 
+if(EMSCRIPTEN)
+	set(USE_GLES2_SHIM ON)
+	# These must apply to all code, including Pomme and the system libraries
+	add_compile_options(-flto -fwasm-exceptions)
+	add_link_options(-flto -fwasm-exceptions)
+endif()
+
 if(WIN32 OR APPLE)
 	# Don't warn
 elseif(SANITIZE)
@@ -102,7 +109,9 @@ endif()
 
 add_subdirectory(extern/Pomme)
 
-find_package(OpenGL REQUIRED)
+if(NOT EMSCRIPTEN)
+	find_package(OpenGL REQUIRED)
+endif()
 
 #------------------------------------------------------------------------------
 # EXECUTABLE TARGET
@@ -220,7 +229,10 @@ else()
 endif()
 
 # Link core dependencies
-target_link_libraries(${GAME_TARGET} PRIVATE Pomme OpenGL::GL)
+target_link_libraries(${GAME_TARGET} PRIVATE Pomme)
+if(NOT EMSCRIPTEN)
+	target_link_libraries(${GAME_TARGET} PRIVATE OpenGL::GL)
+endif()
 
 # Add required frameworks for KillMacMouseAcceleration
 if(APPLE)
@@ -286,6 +298,11 @@ set_target_properties(${GAME_TARGET} PROPERTIES
 #------------------------------------------------------------------------------
 # POST-BUILD (COPY ASSETS, ETC.)
 #------------------------------------------------------------------------------
+
+if(EMSCRIPTEN)
+	include(web/web.cmake)
+	return()
+endif()
 
 if(APPLE)
 	set(GAME_DATA_TARGET_LOCATION "$<TARGET_FILE_DIR:${GAME_TARGET}>/../Resources")

@@ -21,7 +21,9 @@
 
 static void SetupMainMenuScreen(void);
 
+#if !__EMSCRIPTEN__
 static void OnPickQuitApplication(const MenuItem* mi);
+#endif
 static void OnPickCredits(const MenuItem* mi);
 static void OnConfirmPlayMenu(const MenuItem* mi);
 static void OnPickGameMode(const MenuItem* mi);
@@ -61,7 +63,9 @@ static const MenuItem gMainMenuTree[] =
 	{kMIPick, STR_NEW_GAME,		.next='play', },
 	{kMIPick, STR_OPTIONS,		.next='optn', },
 	{kMIPick, STR_EXTRAS,		.next='xtra', },
+#if !__EMSCRIPTEN__
 	{kMIPick, STR_QUIT,			.next='EXIT', .callback=OnPickQuitApplication, .id=MENU_EXITCODE_QUITGAME },
+#endif
 
 	{ .id='play' },
 	{kMIPick, STR_1PLAYER,	.id=1, .callback=OnConfirmPlayMenu, .next='spgm' },
@@ -379,12 +383,14 @@ OGLVector3D			fillDirection2 = { -1, -.2, -.5 };
 
 #pragma mark - Menu Callbacks
 
+#if !__EMSCRIPTEN__
 static void OnPickQuitApplication(const MenuItem* mi)
 {
 	gGameView->fadeSound = true;
 	gGameView->fadePillarbox = true;
 	gGameView->fadeOutDuration = .3f;
 }
+#endif
 
 static void OnPickCredits(const MenuItem* mi)
 {

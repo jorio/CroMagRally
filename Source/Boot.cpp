@@ -9,9 +9,14 @@
 #include "PommeInit.h"
 #include "PommeFiles.h"
 
+#if __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 extern "C"
 {
 	#include "game.h"
+	#include "web.h"
 
 	SDL_Window* gSDLWindow = nullptr;
 	FSSpec gDataSpec;
@@ -191,6 +196,9 @@ retryVideo:
 #endif
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#if __EMSCRIPTEN__
+	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 0);		// or the page would shine through
+#endif
 
 	gCurrentAntialiasingLevel = gGamePrefs.antialiasingLevel;
 	if (gCurrentAntialiasingLevel != 0)
@@ -199,9 +207,14 @@ retryVideo:
 		SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 1 << gCurrentAntialiasingLevel);
 	}
 
+#if __EMSCRIPTEN__
+	const SDL_WindowFlags windowFlags = SDL_WINDOW_OPENGL;		// the page controls the size of the canvas
+#else
+	const SDL_WindowFlags windowFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#endif
+
 	gSDLWindow = SDL_CreateWindow(
-		GAME_FULL_NAME " " GAME_VERSION, gCommandLine.windowWidth, gCommandLine.windowHeight,
-		SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+		GAME_FULL_NAME " " GAME_VERSION, gCommandLine.windowWidth, gCommandLine.windowHeight, windowFlags);
 
 	if (!gSDLWindow)
 	{
@@ -229,6 +242,7 @@ retryVideo:
 	}
 }
 
+#if !__EMSCRIPTEN__
 static void Shutdown()
 {
 	// Always restore the user's mouse acceleration before exiting.
@@ -244,6 +258,50 @@ static void Shutdown()
 
 	SDL_Quit();
 }
+#endif
+
+#if __EMSCRIPTEN__
+
+// The browser calls us once per frame, and nothing may block.
+// On a crash, leave everything as is and let the page tell the player.
+static void WebFrame(void)
+{
+	try
+	{
+		if (!GameMain())
+		{
+			Web_EndFrame();
+			return;
+		}
+		Web_GameEnded(nullptr);
+	}
+	catch (Pomme::QuitRequest&)
+	{
+		Web_GameEnded(nullptr);
+	}
+	catch (std::exception& ex)
+	{
+		Web_GameEnded(ex.what());
+	}
+}
+
+int main(int argc, char** argv)
+{
+	try
+	{
+		Boot(argc, argv);
+	}
+	catch (std::exception& ex)
+	{
+		Web_GameEnded(ex.what());
+		return 1;
+	}
+
+	emscripten_set_main_loop(WebFrame, 0, false);
+	return 0;
+}
+
+#else
 
 int main(int argc, char** argv)
 {
@@ -287,3 +345,5 @@ int main(int argc, char** argv)
 
 	return success ? 0 : 1;
 }
+
+#endif

@@ -14,6 +14,7 @@
 #include "stb_image.h"
 #include "pillarbox.h"
 #include "benchmark.h"
+#include "web.h"
 #include <math.h>
 
 extern SDL_Window*		gSDLWindow;
@@ -205,6 +206,18 @@ static OGLVector3D			fillDirection2 = { -1, -.3, -.3 };
 }
 
 
+/******************** UPDATE GAME WINDOW SIZE *******************/
+
+static void UpdateGameWindowSize(void)
+{
+#if __EMSCRIPTEN__
+	Web_GetCanvasSize(&gGameWindowWidth, &gGameWindowHeight);
+#else
+	SDL_GetWindowSizeInPixels(gSDLWindow, &gGameWindowWidth, &gGameWindowHeight);
+#endif
+}
+
+
 /************** SETUP OGL WINDOW *******************/
 
 void OGL_SetupGameView(OGLSetupInputType *setupDefPtr)
@@ -251,7 +264,7 @@ void OGL_SetupGameView(OGLSetupInputType *setupDefPtr)
 
 				/* UPDATE WINDOW SIZE */
 
-	SDL_GetWindowSizeInPixels(gSDLWindow, &gGameWindowWidth, &gGameWindowHeight);
+	UpdateGameWindowSize();
 
 
 				/* SETUP */
@@ -559,7 +572,7 @@ void OGL_DrawScene(void (*drawRoutine)(void))
 
 			/* UPDATE WINDOW SIZE ONCE PER FRAME */
 
-	SDL_GetWindowSizeInPixels(gSDLWindow, &gGameWindowWidth, &gGameWindowHeight);
+	UpdateGameWindowSize();
 
 
 			/* INIT SOME STUFF */

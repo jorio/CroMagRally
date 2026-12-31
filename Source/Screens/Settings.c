@@ -12,10 +12,12 @@ static void OnPickLanguage(const MenuItem* mi)
 	LoadLocalizedStrings(gGamePrefs.language);
 }
 
+#if !__EMSCRIPTEN__
 static void OnToggleFullscreen(const MenuItem* mi)
 {
 	SetFullscreenMode(true);
 }
+#endif
 
 static void OnAdjustMusicVolume(const MenuItem* mi)
 {
@@ -43,6 +45,7 @@ static void OnPickResetGamepadBindings(const MenuItem* mi)
 	LayoutCurrentMenuAgain();
 }
 
+#if !__EMSCRIPTEN__
 static const char* GetDisplayName(Byte value)
 {
 	static char textBuf[8];
@@ -55,6 +58,7 @@ static int ShouldDisplayMonitorCycler(const MenuItem* mi)
 	// Expose the option if we have more than one display
 	return (GetNumDisplays() <= 1) ? kMILayoutFlagHidden : 0;
 }
+#endif
 
 static void OnChangeMSAA(const MenuItem* mi)
 {
@@ -145,6 +149,7 @@ const MenuItem gSettingsMenuTree[] =
 	},
 
 	{.id='graf'},
+#if !__EMSCRIPTEN__
 	{
 		kMICycler1, STR_FULLSCREEN,
 		.callback=OnToggleFullscreen,
@@ -169,6 +174,7 @@ const MenuItem gSettingsMenuTree[] =
 			},
 		},
 	},
+#endif
 	{
 		kMICycler1, STR_ANTIALIASING,
 		.callback = OnChangeMSAA,
@@ -184,8 +190,10 @@ const MenuItem gSettingsMenuTree[] =
 			},
 		},
 	},
+#if !__EMSCRIPTEN__
 	{kMISpacer, .customHeight=.5f },
 	{kMILabel, STR_FULLSCREEN_HINT, .customHeight=.5f },
+#endif
 	{kMISpacer, .customHeight=.5f },
 
 	{.id='lang'},

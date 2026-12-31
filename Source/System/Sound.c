@@ -11,6 +11,7 @@
 /***************/
 
 #include "game.h"
+#include "web.h"
 
 
 /****************************/
@@ -76,7 +77,9 @@ static	LoadedEffect		gLoadedEffects[NUM_EFFECTS];
 
 static	SndChannelPtr		gSndChannel[MAX_CHANNELS];
 static	ChannelInfoType		gChannelInfo[MAX_CHANNELS];
+#if !__EMSCRIPTEN__
 static	SndChannelPtr		gMusicChannel;
+#endif
 
 static short				gMaxChannels = 0;
 
@@ -206,8 +209,10 @@ OSErr			iErr;
 	}
 
 
+#if !__EMSCRIPTEN__				// the browser plays the music
 	iErr = SndNewChannel(&gMusicChannel, sampledSynth, 0, nil);
 	GAME_ASSERT_MESSAGE(!iErr, "Couldn't allocate music channel");
+#endif
 
 
 		/* LOAD DEFAULT SOUNDS */
@@ -451,10 +456,12 @@ short		i;
 
 void PlaySong(short songNum, Boolean loopFlag)
 {
+#if !__EMSCRIPTEN__
 OSErr 	iErr;
 static	SndCommand 		mySndCmd;
 FSSpec	spec;
 short	musicFileRefNum;
+#endif
 
 	if (songNum == gCurrentSong)					// see if this is already playing
 		return;
@@ -496,6 +503,14 @@ short	musicFileRefNum;
 
 	if (songNum < 0 || songNum >= MAX_SONGS)
 		DoFatalAlert("PlaySong: unknown song #");
+
+#if __EMSCRIPTEN__
+	gMusicVolumeTweak = songs[songNum].volumeTweak;
+	gCurrentSong = songNum;
+	gSongPlayingFlag = true;
+	Web_SetMusicVolume(gMusicVolumeTweak * gMusicVolume);
+	Web_PlayMusic(songs[songNum].path, loopFlag);
+#else
 
 	iErr = FSMakeFSSpec(gDataSpec.vRefNum, gDataSpec.parID, songs[songNum].path, &spec);
 	GAME_ASSERT(!iErr);
@@ -552,6 +567,7 @@ short	musicFileRefNum;
 	iErr = SndDoImmediate(gMusicChannel, &mySndCmd);
 	if (iErr)
 		DoFatalAlert("PlaySong: SndDoImmediate (volumeCmd) failed!");
+#endif
 }
 
 
@@ -568,7 +584,11 @@ void KillSong(void)
 
 	gSongPlayingFlag = false;											// tell callback to do nothing
 
+#if __EMSCRIPTEN__
+	Web_StopMusic();
+#else
 	SndStopFilePlay(gMusicChannel, true);								// stop it
+#endif
 }
 
 
@@ -952,6 +972,12 @@ void UpdateGlobalVolume(void)
 
 			/* UPDATE SONG VOLUME */
 
+#if __EMSCRIPTEN__
+	Web_PauseMusic(false);
+	gMusicVolume = FULL_SONG_VOLUME * (0.01f * gGamePrefs.musicVolumePercent) * gGlobalVolumeFade;
+	Web_SetMusicVolume(gMusicVolumeTweak * gMusicVolume);
+#else
+
 	// First, resume song playback if it was paused --
 	// e.g. when we're adjusting the volume via pause menu
 	SndCommand cmd1 = { .cmd = pommeResumePlaybackCmd };
@@ -968,6 +994,7 @@ void UpdateGlobalVolume(void)
 		.param2 = (rv2 << 16) | lv2,
 	};
 	SndDoImmediate(gMusicChannel, &cmd2);
+#endif
 }
 
 
@@ -982,7 +1009,11 @@ void PauseAllChannels(Boolean pause)
 		SndDoImmediate(gSndChannel[c], &cmd);
 	}
 
+#if __EMSCRIPTEN__
+	Web_PauseMusic(pause);
+#else
 	SndDoImmediate(gMusicChannel, &cmd);
+#endif
 }
 
 /*************** CHANGE CHANNEL VOLUME **************/

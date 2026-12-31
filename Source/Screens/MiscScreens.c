@@ -11,6 +11,7 @@
 
 #include "game.h"
 #include "miscscreens.h"
+#include "web.h"
 
 
 /****************************/
@@ -194,6 +195,10 @@ FSSpec	spec;
 
 	FSMakeFSSpec(gDataSpec.vRefNum, gDataSpec.parID, ":Images:Loading1.jpg", &spec);
 	CO_CALL(DisplayPicture(&spec, -1));
+#endif
+
+#if __EMSCRIPTEN__
+	CO_CALL(Web_LoadTrackData(gTrackNum));
 #endif
 
 	CO_END;

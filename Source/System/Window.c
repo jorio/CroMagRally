@@ -320,6 +320,9 @@ void MoveToPreferredDisplay(void)
 
 void SetFullscreenMode(bool enforceDisplayPref)
 {
+#if __EMSCRIPTEN__
+	(void) enforceDisplayPref;				// the page has a button for that
+#else
 	if (!gGamePrefs.fullscreen)
 	{
 		SDL_SetWindowFullscreen(gSDLWindow, 0);
@@ -356,4 +359,5 @@ void SetFullscreenMode(bool enforceDisplayPref)
 	else
 		SDL_ShowCursor();
 	//SDL_GL_SetSwapInterval(gGamePrefs.vsync);
+#endif
 }
