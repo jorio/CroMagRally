@@ -9,6 +9,7 @@
 /****************************/
 
 #include "game.h"
+#include "miscscreens.h"
 
 
 /****************************/
@@ -68,15 +69,18 @@ static void UpdateGatherPrompt(int numGamepadsMissing)
 // Return true if user aborts.
 //
 
-Boolean DoLocalGatherScreen(void)
+CO_FUNC DoLocalGatherScreen(void)
 {
+	CO_BEGIN;
+
 	gNumGamepadsMissing = gNumLocalPlayers;
 	UnlockPlayerGamepadMapping();
 
 	if (GetNumGamepads() >= gNumLocalPlayers)
 	{
 		// Skip gather screen if we already have enough gamepads
-		return false;
+		gScreenBailed = false;
+		CO_RETURN();
 	}
 
 	SetupLocalGatherScreen();
@@ -90,7 +94,8 @@ Boolean DoLocalGatherScreen(void)
 	CalcFramesPerSecond();
 	ReadKeyboard();
 
-	int outcome = 0;
+	static int outcome;
+	outcome = 0;
 
 	while (outcome == 0)
 	{
@@ -116,6 +121,7 @@ Boolean DoLocalGatherScreen(void)
 		ReadKeyboard();
 		MoveObjects();
 		OGL_DrawScene(DrawObjects);
+		CO_YIELD();
 	}
 
 			/* SHOW 'OK!' */
@@ -130,7 +136,7 @@ Boolean DoLocalGatherScreen(void)
 			/* CLEANUP */
 			/***********/
 
-	OGL_FadeOutScene(DrawObjects, MoveObjects);
+	CO_CALL(OGL_FadeOutScene(DrawObjects, MoveObjects));
 
 	DeleteAllObjects();
 	FreeAllSkeletonFiles(-1);
@@ -140,7 +146,9 @@ Boolean DoLocalGatherScreen(void)
 
 		/* SET CHARACTER TYPE SELECTED */
 
-	return (outcome < 0);
+	gScreenBailed = outcome < 0;
+
+	CO_END;
 }
 
 

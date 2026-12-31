@@ -21,7 +21,9 @@
 
 static void SetupMainMenuScreen(void);
 
+#if !__EMSCRIPTEN__
 static void OnPickQuitApplication(const MenuItem* mi);
+#endif
 static void OnPickCredits(const MenuItem* mi);
 static void OnConfirmPlayMenu(const MenuItem* mi);
 static void OnPickGameMode(const MenuItem* mi);
@@ -61,7 +63,9 @@ static const MenuItem gMainMenuTree[] =
 	{kMIPick, STR_NEW_GAME,		.next='play', },
 	{kMIPick, STR_OPTIONS,		.next='optn', },
 	{kMIPick, STR_EXTRAS,		.next='xtra', },
+#if !__EMSCRIPTEN__
 	{kMIPick, STR_QUIT,			.next='EXIT', .callback=OnPickQuitApplication, .id=MENU_EXITCODE_QUITGAME },
+#endif
 
 	{ .id='play' },
 	{kMIPick, STR_1PLAYER,	.id=1, .callback=OnConfirmPlayMenu, .next='spgm' },
@@ -199,8 +203,10 @@ static void UpdateMainMenuScreen(void)
 }
 
 
-void DoMainMenuScreen(void)
+CO_FUNC DoMainMenuScreen(void)
 {
+	CO_BEGIN;
+
 do_again:
 	SetupMainMenuScreen();
 
@@ -210,10 +216,11 @@ do_again:
 				/* MAIN LOOP */
 				/*************/
 
-	MenuStyle style = kDefaultMenuStyle;
+	static MenuStyle style;
+	style = kDefaultMenuStyle;
 	style.yOffset = 16;
 
-	int outcome = StartMenu(gMainMenuTree, &style, UpdateMainMenuScreen, DrawObjects);
+	CO_CALL(StartMenu(gMainMenuTree, &style, UpdateMainMenuScreen, DrawObjects));
 
 			/* SAVE PREFS IF THEY CHANGED */
 
@@ -227,53 +234,56 @@ do_again:
 
 			/* RUN NEXT SCREEN */
 
-	switch (outcome)
+	if (gMenuOutcome == MENU_EXITCODE_HELP)
 	{
-		case MENU_EXITCODE_HELP:
-			DoHelpScreen();
-			goto do_again;
-
-		case MENU_EXITCODE_CREDITS:
-			DoCreditsScreen();
-			goto do_again;
-
-		case MENU_EXITCODE_SCOREBOARD:
-			DoScoreboardScreen();
-			goto do_again;
-
-		case MENU_EXITCODE_PHYSICS:
-			DoPhysicsEditor();
-			goto do_again;
-
-		case MENU_EXITCODE_SELFRUNDEMO:
-			PrimeSelfRunningDemo();
-			break;
-		
-		case MENU_EXITCODE_QUITGAME:
-			CleanQuit();
-			break;
+		CO_CALL(DoHelpScreen());
+		goto do_again;
 	}
+	else if (gMenuOutcome == MENU_EXITCODE_CREDITS)
+	{
+		CO_CALL(DoCreditsScreen());
+		goto do_again;
+	}
+	else if (gMenuOutcome == MENU_EXITCODE_SCOREBOARD)
+	{
+		CO_CALL(DoScoreboardScreen());
+		goto do_again;
+	}
+	else if (gMenuOutcome == MENU_EXITCODE_PHYSICS)
+	{
+		CO_CALL(DoPhysicsEditor());
+		goto do_again;
+	}
+	else if (gMenuOutcome == MENU_EXITCODE_SELFRUNDEMO)
+	{
+		PrimeSelfRunningDemo();
+	}
+	else if (gMenuOutcome == MENU_EXITCODE_QUITGAME)
+	{
+		CleanQuit();
+	}
+
 
 		/******************************/
 		/* HANDLE GAME MODE SPECIFICS */
 		/******************************/
 
-	switch(gGameMode)
-	{
 			/* BATTLE MODE:  SELECT TRACK NOW */
 
-		case	GAME_MODE_MULTIPLAYERRACE:
-		case	GAME_MODE_TAG1:
-		case	GAME_MODE_TAG2:
-		case	GAME_MODE_SURVIVAL:
-		case	GAME_MODE_CAPTUREFLAG:
-				if (!gIsNetworkClient)				// clients dont select tracks since they get the info when they join
-				{
-					if (SelectSingleTrack())
-						goto do_again;
-				}
-				break;
+	if (gGameMode == GAME_MODE_MULTIPLAYERRACE
+		|| gGameMode == GAME_MODE_TAG1
+		|| gGameMode == GAME_MODE_TAG2
+		|| gGameMode == GAME_MODE_SURVIVAL
+		|| gGameMode == GAME_MODE_CAPTUREFLAG)
+	{
+		if (!gIsNetworkClient)				// clients dont select tracks since they get the info when they join
+		{
+			CO_CALL(SelectSingleTrack());
+			if (gScreenBailed)
+				goto do_again;
+		}
 	}
+
 
 
 
@@ -300,6 +310,8 @@ do_again:
 	}
 	else
 		gMyNetworkPlayerNum = 0;
+
+	CO_END;
 }
 
 
@@ -371,12 +383,14 @@ OGLVector3D			fillDirection2 = { -1, -.2, -.5 };
 
 #pragma mark - Menu Callbacks
 
+#if !__EMSCRIPTEN__
 static void OnPickQuitApplication(const MenuItem* mi)
 {
 	gGameView->fadeSound = true;
 	gGameView->fadePillarbox = true;
 	gGameView->fadeOutDuration = .3f;
 }
+#endif
 
 static void OnPickCredits(const MenuItem* mi)
 {

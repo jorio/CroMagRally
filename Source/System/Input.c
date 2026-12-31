@@ -3,6 +3,8 @@
 // This file is part of Cro-Mag Rally. https://github.com/jorio/CroMagRally
 
 #include "game.h"
+#include "benchmark.h"
+#include "web.h"
 
 extern SDL_Window* gSDLWindow;
 
@@ -109,6 +111,17 @@ static void UpdateRawKeyboardStates(void)
 
 	int minNumKeys = GAME_MIN(numkeys, SDL_SCANCODE_COUNT);
 
+	// Scripted keys (for automated tests)
+	if (IsInputScriptRunning())
+	{
+		if (InputScript_WantsQuit())
+			CleanQuit();
+
+		for (int i = 0; i < minNumKeys; i++)
+			UpdateKeyState(&gKeyboardStates[i], InputScript_IsKeyDown(i));
+		return;
+	}
+
 	for (int i = 0; i < minNumKeys; i++)
 		UpdateKeyState(&gKeyboardStates[i], keystate[i]);
 
@@ -147,6 +160,10 @@ static void UpdateMouseButtonStates(int mouseWheelDelta)
 
 static void UpdateInputNeeds(void)
 {
+#if __EMSCRIPTEN__
+	Web_UpdateTouch();
+#endif
+
 	for (int i = 0; i < NUM_CONTROL_NEEDS; i++)
 	{
 		const InputBinding* kb = &gGamePrefs.bindings[i];
@@ -163,6 +180,10 @@ static void UpdateInputNeeds(void)
 		}
 
 //		downNow |= gMouseButtonStates[kb->mouseButton] & KEYSTATE_ACTIVE_BIT;
+
+#if __EMSCRIPTEN__
+		downNow |= Web_IsNeedDown(i);
+#endif
 
 		UpdateKeyState(&gNeedStates[i], downNow);
 	}
@@ -459,6 +480,13 @@ static float GetAnalogValue(int needID, int playerID)
 	{
 		return 1.0f;
 	}
+
+#if __EMSCRIPTEN__
+	if ((gNumLocalPlayers <= 1 || gamepad->fallbackToKeyboard) && Web_GetAnalogNeed(needID) > 0)
+	{
+		return Web_GetAnalogNeed(needID);
+	}
+#endif
 
 	if (gamepad->open)
 	{

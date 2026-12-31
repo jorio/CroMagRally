@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "coop.h"
+
 #define	MAX_PLAYERS			6
 #define	MAX_LOCAL_PLAYERS	4
 
@@ -104,8 +106,8 @@ enum
 
 //=================================================
 
-void GameMain(void);
+CO_FUNC GameMain(void);		// call once per frame until it returns true
 void ToolBoxInit(void);
-void FadeOutArea(void);
+CO_FUNC FadeOutArea(void);
 void MoveEverything(void);
 void InitDefaultPrefs(void);

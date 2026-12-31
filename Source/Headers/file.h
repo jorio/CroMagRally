@@ -115,6 +115,13 @@ typedef struct
 	int		vsync;
 	int		bootToTrack;
 	int		car;
+	int		numPlayers;
+	int		windowWidth;
+	int		windowHeight;
+	int		benchmarkFrames;		// 0 = not benchmarking
+	int		screenshotFrame;
+	const char*	screenshotPath;
+	const char*	script;					// scripted input, see Benchmark.c
 } CommandLineOptions;
 
 //=================================================

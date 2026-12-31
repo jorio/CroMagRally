@@ -11,6 +11,7 @@
 /****************************/
 
 #include "game.h"
+#include "miscscreens.h"
 
 
 /****************************/
@@ -107,8 +108,10 @@ static Boolean IsSelectedTrackLocked(void)
 // Return true if user wants to back up a menu
 //
 
-Boolean SelectSingleTrack(void)
+CO_FUNC SelectSingleTrack(void)
 {
+	CO_BEGIN;
+
 	SetupTrackSelectScreen();
 	MakeFadeEvent(true);
 
@@ -136,6 +139,7 @@ Boolean SelectSingleTrack(void)
 		ReadKeyboard();
 		MoveObjects();
 		OGL_DrawScene(DrawObjects);
+		CO_YIELD();
 	}
 
 
@@ -143,19 +147,21 @@ Boolean SelectSingleTrack(void)
 			/* CLEANUP */
 			/***********/
 
-	OGL_FadeOutScene(DrawObjects, NULL);
+	CO_CALL(OGL_FadeOutScene(DrawObjects, NULL));
 
 	DeleteAllObjects();
 	DisposeSpriteGroup(SPRITE_GROUP_TRACKSELECTSCREEN);
 	OGL_DisposeGameView();
 
-	if (gSelectedTrackIndex == -1)								// see if bail
-		return(true);
+	gScreenBailed = gSelectedTrackIndex == -1;					// see if bail
+	if (gScreenBailed)
+		CO_RETURN();
 
 		/* CONVERT THE INDEX INTO A GLOGAL TRACK NUMBER */
 
 	gTrackNum = gBaseTrack + gSelectedTrackIndex;				// set global track # to play
-	return(false);
+
+	CO_END;
 }
 
 

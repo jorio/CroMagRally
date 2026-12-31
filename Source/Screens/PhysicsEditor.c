@@ -140,8 +140,10 @@ static const MenuItem gPhysicsMenuTree[] =
 
 
 
-void DoPhysicsEditor(void)
+CO_FUNC DoPhysicsEditor(void)
 {
+	CO_BEGIN;
+
 	SetupPhysicsEditorScreen();
 
 				/*************/
@@ -150,15 +152,18 @@ void DoPhysicsEditor(void)
 
 
 
-	MenuStyle physicsEditorMenuStyle = kDefaultMenuStyle;
+	static MenuStyle physicsEditorMenuStyle;
+	physicsEditorMenuStyle = kDefaultMenuStyle;
 	physicsEditorMenuStyle.canBackOutOfRootMenu = true;
 
-	StartMenu(gPhysicsMenuTree, &physicsEditorMenuStyle, MoveObjects, DrawObjects);
+	CO_CALL(StartMenu(gPhysicsMenuTree, &physicsEditorMenuStyle, MoveObjects, DrawObjects));
 
 			/* CLEANUP */
 
 	DeleteAllObjects();
 	OGL_DisposeGameView();
+
+	CO_END;
 }
 
 

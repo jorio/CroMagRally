@@ -2,7 +2,6 @@ build*/
 cmake-build-*/
 cache/
 extern/SDL*
-dist/
 
 # IDEs and OS-specific stuff
 .vs/

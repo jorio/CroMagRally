@@ -10,6 +10,7 @@
 /***************/
 
 #include "game.h"
+#include "benchmark.h"
 #include "network.h"
 
 extern	SDL_Window* 	gSDLWindow;
@@ -390,6 +391,13 @@ void CalcFramesPerSecond(void)
 static UnsignedWide time;
 UnsignedWide currTime;
 unsigned long deltaTime;
+
+	if (IsBenchmarkRunning() || IsInputScriptRunning())	// fixed timestep so that every run is identical
+	{
+		gFramesPerSecond = 60.0f;
+		gFramesPerSecondFrac = 1.0f / 60.0f;
+		return;
+	}
 
 	Microseconds(&currTime);
 	deltaTime = currTime.lo - time.lo;

@@ -13,6 +13,7 @@
 #include "game.h"
 #include "bones.h"
 #include "lzss.h"
+#include "web.h"
 
 /****************************/
 /*    PROTOTYPES            */
@@ -419,6 +420,56 @@ SkeletonFile_AnimHeader_Type	*animHeaderPtr;
 
 #pragma mark -
 
+#if __EMSCRIPTEN__
+
+/********* LOAD/SAVE USER DATA FILE: WEB VERSION *******************/
+//
+// Same contents as the files on other platforms, but kept in the browser's localStorage.
+//
+
+OSErr LoadUserDataFile(const char* filename, const char* magic, long payloadLength, Ptr payloadPtr)
+{
+	const int magicLength = (int) SDL_strlen(magic) + 1;		// including null-terminator
+	const int fileLength = magicLength + payloadLength;
+	OSErr iErr = noErr;
+
+	Ptr file = AllocPtrClear(fileLength);
+	int numRead = Web_ReadStorage(filename, file, fileLength);
+
+	if (numRead < 0)
+	{
+		iErr = fnfErr;
+	}
+	else if (numRead != fileLength || 0 != SDL_memcmp(magic, file, magicLength))
+	{
+		SDL_Log("File '%s' appears to be corrupt!", filename);
+		iErr = badFileFormat;
+	}
+	else
+	{
+		SDL_memcpy(payloadPtr, file + magicLength, payloadLength);
+	}
+
+	SafeDisposePtr(file);
+	return iErr;
+}
+
+OSErr SaveUserDataFile(const char* filename, const char* magic, long payloadLength, Ptr payloadPtr)
+{
+	const int magicLength = (int) SDL_strlen(magic) + 1;
+	const int fileLength = magicLength + payloadLength;
+
+	Ptr file = AllocPtrClear(fileLength);
+	SDL_memcpy(file, magic, magicLength);
+	SDL_memcpy(file + magicLength, payloadPtr, payloadLength);
+	Boolean ok = Web_WriteStorage(filename, file, fileLength);	// may fail if the player blocks or runs out of storage
+	SafeDisposePtr(file);
+
+	return ok ? noErr : ioErr;
+}
+
+#else
+
 static OSErr MakeFSSpecForUserDataFile(const char* filename, FSSpec* spec)
 {
 	char path[256];
@@ -541,6 +592,8 @@ long				count;
 	return iErr;
 }
 
+#endif
+
 
 #pragma mark -
 
@@ -568,6 +621,9 @@ OSErr LoadPrefs(void)
 
 void SavePrefs(void)
 {
+	if (gCommandLine.benchmarkFrames)		// don't let a benchmark run touch the user's prefs
+		return;
+
 	// If prefs didn't change relative to what's on disk, don't bother rewriting them
 	if (0 == SDL_memcmp(&gDiskShadowPrefs, &gGamePrefs, sizeof(gGamePrefs)))
 	{

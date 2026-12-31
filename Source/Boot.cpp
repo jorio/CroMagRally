@@ -9,9 +9,14 @@
 #include "PommeInit.h"
 #include "PommeFiles.h"
 
+#if __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 extern "C"
 {
 	#include "game.h"
+	#include "web.h"
 
 	SDL_Window* gSDLWindow = nullptr;
 	FSSpec gDataSpec;
@@ -74,6 +79,8 @@ static void ParseCommandLine(int argc, char** argv)
 {
 	SDL_memset(&gCommandLine, 0, sizeof(gCommandLine));
 	gCommandLine.vsync = 1;
+	gCommandLine.windowWidth = 640;
+	gCommandLine.windowHeight = 480;
 
 	for (int i = 1; i < argc; i++)
 	{
@@ -89,6 +96,42 @@ static void ParseCommandLine(int argc, char** argv)
 		{
 			GAME_ASSERT_MESSAGE(i + 1 < argc, "car # unspecified");
 			gCommandLine.car = atoi(argv[i + 1]);
+			i += 1;
+		}
+		else if (argument == "--players")
+		{
+			GAME_ASSERT_MESSAGE(i + 1 < argc, "number of players unspecified");
+			gCommandLine.numPlayers = SDL_clamp(atoi(argv[i + 1]), 1, MAX_LOCAL_PLAYERS);
+			i += 1;
+		}
+		else if (argument == "--size")
+		{
+			GAME_ASSERT_MESSAGE(i + 2 < argc, "window width & height unspecified");
+			gCommandLine.windowWidth = SDL_max(64, atoi(argv[i + 1]));
+			gCommandLine.windowHeight = SDL_max(64, atoi(argv[i + 2]));
+			i += 2;
+		}
+		else if (argument == "--benchmark")		// number of frames to time (combine with --track, --car, --players)
+		{
+			GAME_ASSERT_MESSAGE(i + 1 < argc, "# of benchmark frames unspecified");
+			gCommandLine.benchmarkFrames = SDL_max(1, atoi(argv[i + 1]));
+			gCommandLine.vsync = 0;
+			if (!gCommandLine.bootToTrack)
+				gCommandLine.bootToTrack = 1;
+			i += 1;
+		}
+		else if (argument == "--screenshot")	// save frame N of the benchmark as a BMP file
+		{
+			GAME_ASSERT_MESSAGE(i + 2 < argc, "screenshot frame & path unspecified");
+			gCommandLine.screenshotFrame = atoi(argv[i + 1]);
+			gCommandLine.screenshotPath = argv[i + 2];
+			i += 2;
+		}
+		else if (argument == "--script")		// scripted input, see Benchmark.c
+		{
+			GAME_ASSERT_MESSAGE(i + 1 < argc, "script unspecified");
+			gCommandLine.script = argv[i + 1];
+			gCommandLine.vsync = 0;
 			i += 1;
 		}
 		else if (argument == "--stats")
@@ -146,9 +189,16 @@ retryVideo:
 	}
 
 	// Create window
+#if USE_GLES2_SHIM
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+#else
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+#endif
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#if __EMSCRIPTEN__
+	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 0);		// or the page would shine through
+#endif
 
 	gCurrentAntialiasingLevel = gGamePrefs.antialiasingLevel;
 	if (gCurrentAntialiasingLevel != 0)
@@ -157,9 +207,14 @@ retryVideo:
 		SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 1 << gCurrentAntialiasingLevel);
 	}
 
+#if __EMSCRIPTEN__
+	const SDL_WindowFlags windowFlags = SDL_WINDOW_OPENGL;		// the page controls the size of the canvas
+#else
+	const SDL_WindowFlags windowFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#endif
+
 	gSDLWindow = SDL_CreateWindow(
-		GAME_FULL_NAME " " GAME_VERSION, 640, 480,
-		SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+		GAME_FULL_NAME " " GAME_VERSION, gCommandLine.windowWidth, gCommandLine.windowHeight, windowFlags);
 
 	if (!gSDLWindow)
 	{
@@ -187,6 +242,7 @@ retryVideo:
 	}
 }
 
+#if !__EMSCRIPTEN__
 static void Shutdown()
 {
 	// Always restore the user's mouse acceleration before exiting.
@@ -202,6 +258,50 @@ static void Shutdown()
 
 	SDL_Quit();
 }
+#endif
+
+#if __EMSCRIPTEN__
+
+// The browser calls us once per frame, and nothing may block.
+// On a crash, leave everything as is and let the page tell the player.
+static void WebFrame(void)
+{
+	try
+	{
+		if (!GameMain())
+		{
+			Web_EndFrame();
+			return;
+		}
+		Web_GameEnded(nullptr);
+	}
+	catch (Pomme::QuitRequest&)
+	{
+		Web_GameEnded(nullptr);
+	}
+	catch (std::exception& ex)
+	{
+		Web_GameEnded(ex.what());
+	}
+}
+
+int main(int argc, char** argv)
+{
+	try
+	{
+		Boot(argc, argv);
+	}
+	catch (std::exception& ex)
+	{
+		Web_GameEnded(ex.what());
+		return 1;
+	}
+
+	emscripten_set_main_loop(WebFrame, 0, false);
+	return 0;
+}
+
+#else
 
 int main(int argc, char** argv)
 {
@@ -211,7 +311,10 @@ int main(int argc, char** argv)
 	try
 	{
 		Boot(argc, argv);
-		GameMain();
+		while (!GameMain())
+		{
+			// one frame per call
+		}
 	}
 	catch (Pomme::QuitRequest&)
 	{
@@ -242,3 +345,5 @@ int main(int argc, char** argv)
 
 	return success ? 0 : 1;
 }
+
+#endif

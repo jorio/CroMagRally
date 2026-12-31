@@ -295,8 +295,10 @@ static const MenuItem gScoreboardMenuTree[] =
 	{0},
 };
 
-void DoScoreboardScreen(void)
+CO_FUNC DoScoreboardScreen(void)
 {
+	CO_BEGIN;
+
 	GAME_ASSERT(gRecordChainHead == NULL);
 
 	int numRecordsToday = GetNumRecordsToday();
@@ -307,11 +309,12 @@ void DoScoreboardScreen(void)
 
 	SetupScoreboardScreen();
 
-	MenuStyle style = kDefaultMenuStyle;
+	static MenuStyle style;
+	style = kDefaultMenuStyle;
 	style.yOffset = -170;
 	style.canBackOutOfRootMenu = true;
 
-	StartMenu(gScoreboardMenuTree, &style, MoveObjects, DrawObjects);
+	CO_CALL(StartMenu(gScoreboardMenuTree, &style, MoveObjects, DrawObjects));
 
 	DeleteAllObjects();
 	OGL_DisposeGameView();
@@ -319,6 +322,8 @@ void DoScoreboardScreen(void)
 	gRecordChainHead = NULL;
 
 	DisposeSpriteGroup(SPRITE_GROUP_SCOREBOARDSCREEN);
+
+	CO_END;
 }
 
 static void LayOutScoreboardForTrack(void)

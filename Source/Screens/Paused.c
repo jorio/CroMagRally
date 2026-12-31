@@ -151,9 +151,12 @@ static void UpdatePausedMenuCallback(void)
 		PlayerBroadcastNullPacket();
 }
 
-void DoPaused(void)
+CO_FUNC DoPaused(void)
 {
-	MenuStyle style = kDefaultMenuStyle;
+	CO_BEGIN;
+
+	static MenuStyle style;
+	style = kDefaultMenuStyle;
 	style.canBackOutOfRootMenu = true;
 	style.fadeOutSceneOnExit = false;
 	style.darkenPaneOpacity = .6f;
@@ -174,14 +177,14 @@ void DoPaused(void)
 	CalcFramesPerSecond();
 	ReadKeyboard();
 
-	int outcome = StartMenu(gPauseMenuTree, &style, UpdatePausedMenuCallback, DrawTerrain);
+	CO_CALL(StartMenu(gPauseMenuTree, &style, UpdatePausedMenuCallback, DrawTerrain));
 
 	gGamePaused = false;
 	PauseAllChannels(false);
 	
 	PopKeys();										// restore key state
 
-	switch (outcome)
+	switch (gMenuOutcome)
 	{
 		case	'resu':								// RESUME
 		default:
@@ -196,4 +199,6 @@ void DoPaused(void)
 			CleanQuit();
 			break;
 	}
+
+	CO_END;
 }

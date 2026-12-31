@@ -2,33 +2,37 @@
 // miscscreens.h
 //
 
+#include "coop.h"
 #include "menu.h"
 
-void DoWarmUpScreen(void);
-void DisplayPicture(const char* picturePath, float timeout);
-void DoPaused(void);
-void ShowAgePicture(int age);
-void ShowLoadingPicture(void);
+// Set by those screens that the user can back out of
+extern Boolean gScreenBailed;
 
-void DoMainMenuScreen(void);
+CO_FUNC DoWarmUpScreen(void);
+CO_FUNC DisplayPicture(const char* picturePath, float timeout);
+CO_FUNC DoPaused(void);
+CO_FUNC ShowAgePicture(int age);
+CO_FUNC ShowLoadingPicture(void);
 
-Boolean DoFailedMenu(const char* headerString);
-void DoTitleScreen(void);
-void DoAgeConqueredScreen(void);
+CO_FUNC DoMainMenuScreen(void);
 
-Boolean DoCharacterSelectScreen(short whichPlayer, Boolean allowAborting);
-void DoCreditsScreen(void);
-void DoTournamentWinScreen(void);
+CO_FUNC DoFailedMenu(const char* headerString);
+CO_FUNC DoTitleScreen(void);
+CO_FUNC DoAgeConqueredScreen(void);
 
-void DoHelpScreen(void);
-Boolean SelectSingleTrack(void);
+CO_FUNC DoCharacterSelectScreen(short whichPlayer, Boolean allowAborting);
+CO_FUNC DoCreditsScreen(void);
+CO_FUNC DoTournamentWinScreen(void);
 
-Boolean DoMultiPlayerVehicleSelections(void);
-Boolean DoVehicleSelectScreen(short whichPlayer, Boolean allowAborting);
+CO_FUNC DoHelpScreen(void);
+CO_FUNC SelectSingleTrack(void);
 
-Boolean DoLocalGatherScreen(void);
+CO_FUNC DoMultiPlayerVehicleSelections(void);
+CO_FUNC DoVehicleSelectScreen(short whichPlayer, Boolean allowAborting);
 
-void DoPhysicsEditor(void);
+CO_FUNC DoLocalGatherScreen(void);
+
+CO_FUNC DoPhysicsEditor(void);
 
 void RegisterSettingsMenu(const MenuItem* junk);
 

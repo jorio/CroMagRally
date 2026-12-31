@@ -13,7 +13,8 @@
 #include "game.h"
 #include "stb_image.h"
 #include "pillarbox.h"
-#include <SDL3/SDL_opengl.h>
+#include "benchmark.h"
+#include "web.h"
 #include <math.h>
 
 extern SDL_Window*		gSDLWindow;
@@ -205,6 +206,18 @@ static OGLVector3D			fillDirection2 = { -1, -.3, -.3 };
 }
 
 
+/******************** UPDATE GAME WINDOW SIZE *******************/
+
+static void UpdateGameWindowSize(void)
+{
+#if __EMSCRIPTEN__
+	Web_GetCanvasSize(&gGameWindowWidth, &gGameWindowHeight);
+#else
+	SDL_GetWindowSizeInPixels(gSDLWindow, &gGameWindowWidth, &gGameWindowHeight);
+#endif
+}
+
+
 /************** SETUP OGL WINDOW *******************/
 
 void OGL_SetupGameView(OGLSetupInputType *setupDefPtr)
@@ -251,7 +264,7 @@ void OGL_SetupGameView(OGLSetupInputType *setupDefPtr)
 
 				/* UPDATE WINDOW SIZE */
 
-	SDL_GetWindowSizeInPixels(gSDLWindow, &gGameWindowWidth, &gGameWindowHeight);
+	UpdateGameWindowSize();
 
 
 				/* SETUP */
@@ -271,7 +284,7 @@ void OGL_SetupGameView(OGLSetupInputType *setupDefPtr)
 	OGL_CreateLights(&setupDefPtr->lights);
 	OGL_CheckError();
 
-	SDL_GL_SetSwapInterval(1);//gCommandLine.vsync);
+	SDL_GL_SetSwapInterval(gCommandLine.vsync);
 
 
 
@@ -361,6 +374,9 @@ static void OGL_CreateDrawContext(void)
 	bool didMakeCurrent = SDL_GL_MakeCurrent(gSDLWindow, gAGLContext);
 	GAME_ASSERT_MESSAGE(didMakeCurrent, SDL_GetError());
 
+#if USE_GLES2_SHIM
+	GLC_Boot();
+#endif
 
 #if 0
 			/* GET OPENGL EXTENSIONS */
@@ -556,7 +572,7 @@ void OGL_DrawScene(void (*drawRoutine)(void))
 
 			/* UPDATE WINDOW SIZE ONCE PER FRAME */
 
-	SDL_GetWindowSizeInPixels(gSDLWindow, &gGameWindowWidth, &gGameWindowHeight);
+	UpdateGameWindowSize();
 
 
 			/* INIT SOME STUFF */
@@ -648,6 +664,8 @@ void OGL_DrawScene(void (*drawRoutine)(void))
 
            /* SWAP THE BUFFS */
 
+	Benchmark_TakeScreenshotIfNeeded();
+	InputScript_EndFrame();
 	SDL_GL_SwapWindow(gSDLWindow);					// end render loop
 }
 
@@ -1041,9 +1059,6 @@ void OGL_Texture_SetOpenGLTexture(GLuint textureName)
 	if (OGL_CheckError())
 		DoFatalAlert("OGL_Texture_SetOpenGLTexture: glBindTexture failed!");
 
-
-	glGetError();
-
 	glEnable(GL_TEXTURE_2D);
 }
 
@@ -1173,6 +1188,7 @@ OGLLightDefType	*lights;
 
 /******************** OGL: CHECK ERROR ********************/
 
+#if _DEBUG
 GLenum _OGL_CheckError(const char* file, const int line)
 {
 	GLenum error = glGetError();
@@ -1182,6 +1198,7 @@ GLenum _OGL_CheckError(const char* file, const int line)
 	}
 	return error;
 }
+#endif
 
 
 

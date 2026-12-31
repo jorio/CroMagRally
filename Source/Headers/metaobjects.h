@@ -119,6 +119,9 @@ typedef struct
 
 	int					pointCapacity;						// size of point buffer. If 0, assume it's no larger than numPoints.
 	int					triangleCapacity;					// size of triangle buffer. If 0, assume it's no larger than numTriangles.
+
+	Boolean				isStatic;							// true if arrays rarely change. Call GLC_DisposeMeshCache if they do!
+	GLCMeshCache		gpuCache;							// copy of a static mesh in GPU memory
 }MOVertexArrayData;
 
 typedef struct
@@ -164,7 +167,7 @@ MetaObjectPtr MO_CreateNewObjectOfType(uint32_t type, uintptr_t subType, void *d
 MetaObjectPtr MO_GetNewReference(MetaObjectPtr mo);
 void MO_AppendToGroup(MOGroupObject *group, MetaObjectPtr newObject);
 void MO_AttachToGroupStart(MOGroupObject *group, MetaObjectPtr newObject);
-void MO_DrawGeometry_VertexArray(const MOVertexArrayData *data);
+void MO_DrawGeometry_VertexArray(MOVertexArrayData *data);
 void MO_DrawGroup(const MOGroupObject *object);
 void MO_DrawObject(const MetaObjectPtr object);
 void MO_DrawMaterial(MOMaterialObject *matObj);
