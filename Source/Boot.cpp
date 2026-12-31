@@ -74,6 +74,8 @@ static void ParseCommandLine(int argc, char** argv)
 {
 	SDL_memset(&gCommandLine, 0, sizeof(gCommandLine));
 	gCommandLine.vsync = 1;
+	gCommandLine.windowWidth = 640;
+	gCommandLine.windowHeight = 480;
 
 	for (int i = 1; i < argc; i++)
 	{
@@ -90,6 +92,35 @@ static void ParseCommandLine(int argc, char** argv)
 			GAME_ASSERT_MESSAGE(i + 1 < argc, "car # unspecified");
 			gCommandLine.car = atoi(argv[i + 1]);
 			i += 1;
+		}
+		else if (argument == "--players")
+		{
+			GAME_ASSERT_MESSAGE(i + 1 < argc, "number of players unspecified");
+			gCommandLine.numPlayers = SDL_clamp(atoi(argv[i + 1]), 1, MAX_LOCAL_PLAYERS);
+			i += 1;
+		}
+		else if (argument == "--size")
+		{
+			GAME_ASSERT_MESSAGE(i + 2 < argc, "window width & height unspecified");
+			gCommandLine.windowWidth = SDL_max(64, atoi(argv[i + 1]));
+			gCommandLine.windowHeight = SDL_max(64, atoi(argv[i + 2]));
+			i += 2;
+		}
+		else if (argument == "--benchmark")		// number of frames to time (combine with --track, --car, --players)
+		{
+			GAME_ASSERT_MESSAGE(i + 1 < argc, "# of benchmark frames unspecified");
+			gCommandLine.benchmarkFrames = SDL_max(1, atoi(argv[i + 1]));
+			gCommandLine.vsync = 0;
+			if (!gCommandLine.bootToTrack)
+				gCommandLine.bootToTrack = 1;
+			i += 1;
+		}
+		else if (argument == "--screenshot")	// save frame N of the benchmark as a BMP file
+		{
+			GAME_ASSERT_MESSAGE(i + 2 < argc, "screenshot frame & path unspecified");
+			gCommandLine.screenshotFrame = atoi(argv[i + 1]);
+			gCommandLine.screenshotPath = argv[i + 2];
+			i += 2;
 		}
 		else if (argument == "--stats")
 			gDebugMode = 1;
@@ -158,7 +189,7 @@ retryVideo:
 	}
 
 	gSDLWindow = SDL_CreateWindow(
-		GAME_FULL_NAME " " GAME_VERSION, 640, 480,
+		GAME_FULL_NAME " " GAME_VERSION, gCommandLine.windowWidth, gCommandLine.windowHeight,
 		SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
 
 	if (!gSDLWindow)

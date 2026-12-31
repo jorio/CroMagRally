@@ -13,6 +13,7 @@
 #include "game.h"
 #include "stb_image.h"
 #include "pillarbox.h"
+#include "benchmark.h"
 #include <SDL3/SDL_opengl.h>
 #include <math.h>
 
@@ -271,7 +272,7 @@ void OGL_SetupGameView(OGLSetupInputType *setupDefPtr)
 	OGL_CreateLights(&setupDefPtr->lights);
 	OGL_CheckError();
 
-	SDL_GL_SetSwapInterval(1);//gCommandLine.vsync);
+	SDL_GL_SetSwapInterval(gCommandLine.vsync);
 
 
 
@@ -648,6 +649,7 @@ void OGL_DrawScene(void (*drawRoutine)(void))
 
            /* SWAP THE BUFFS */
 
+	Benchmark_TakeScreenshotIfNeeded();
 	SDL_GL_SwapWindow(gSDLWindow);					// end render loop
 }
 

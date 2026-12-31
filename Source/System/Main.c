@@ -12,6 +12,7 @@
 #include "game.h"
 #include "miscscreens.h"
 #include "network.h"
+#include "benchmark.h"
 #include <SDL3/SDL.h>
 
 
@@ -132,6 +133,8 @@ OSErr		iErr;
 
 	InitDefaultPrefs();
 	LoadPrefs();										// attempt to read from prefs file
+	if (IsBenchmarkRunning())
+		gGamePrefs.fullscreen = false;
 	SetFullscreenMode(true);
 
 	LoadLocalizedStrings(gGamePrefs.language);
@@ -950,6 +953,7 @@ static void PlayArea(void)
 				/* MOVE OBJECTS */
 				/****************/
 
+		Benchmark_BeginFrame();
 		MoveEverything();
 
 				/* DO GAME MODE SPECIFICS */
@@ -960,6 +964,7 @@ static void PlayArea(void)
 			/* UPDATE THE TERRAIN */
 
 		DoPlayerTerrainUpdate();
+		Benchmark_MoveDone();
 
 
 
@@ -992,6 +997,8 @@ static void PlayArea(void)
 
 		OGL_DrawScene(DrawTerrain);
 
+		if (IsBenchmarkRunning() && Benchmark_EndFrame())
+			CleanQuit();
 
 
 
@@ -1659,6 +1666,19 @@ void GameMain(void)
 	{
 		gGameMode = GAME_MODE_PRACTICE;
 		gTrackNum = gCommandLine.bootToTrack - 1;
+
+		if (gCommandLine.numPlayers)
+		{
+			gNumLocalPlayers = gCommandLine.numPlayers;
+			gNumRealPlayers = gCommandLine.numPlayers;
+		}
+
+		if (IsBenchmarkRunning())
+		{
+			gAutoPilot = true;
+			InitMyRandomSeed();
+		}
+
 		InitPlayerInfo_Game();
 
 		if (gCommandLine.car)

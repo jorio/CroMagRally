@@ -568,6 +568,9 @@ OSErr LoadPrefs(void)
 
 void SavePrefs(void)
 {
+	if (gCommandLine.benchmarkFrames)		// don't let a benchmark run touch the user's prefs
+		return;
+
 	// If prefs didn't change relative to what's on disk, don't bother rewriting them
 	if (0 == SDL_memcmp(&gDiskShadowPrefs, &gGamePrefs, sizeof(gGamePrefs)))
 	{
