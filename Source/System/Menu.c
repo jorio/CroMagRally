@@ -9,7 +9,6 @@
 #include "game.h"
 #include "menu.h"
 
-#include <SDL3/SDL_opengl.h>
 #include <math.h>
 
 #define DECLARE_WORKBUF(buf, bufSize) char (buf)[256]; const int (bufSize) = 256
@@ -1993,13 +1992,17 @@ static const MenuItem* LookUpMenu(int menuID)
 	return NULL;
 }
 
+int gMenuOutcome = 0;		// what the user picked in the last StartMenu
+
 // TODO: harmonize order of update/draw params with rest of game
-int StartMenu(
+CO_FUNC StartMenu(
 		const MenuItem* menu,
 		const MenuStyle* style,
 		void (*update)(void),
 		void (*draw)(void))
 {
+	CO_BEGIN;
+
 //	int cursorStateBeforeMenu = SDL_ShowCursor(-1);
 //	SDL_ShowCursor(1);
 
@@ -2116,6 +2119,7 @@ int StartMenu(
 			MoveObjects();
 
 		OGL_DrawScene(draw);
+		CO_YIELD();
 	}
 
 
@@ -2123,7 +2127,7 @@ int StartMenu(
 
 	if (gNav->style.fadeOutSceneOnExit)
 	{
-		OGL_FadeOutScene(draw, NULL);
+		CO_CALL(OGL_FadeOutScene(draw, NULL));
 	}
 
 
@@ -2167,8 +2171,9 @@ int StartMenu(
 	SetStandardMouseCursor();
 //	SDL_ShowCursor(cursorStateBeforeMenu);
 
-	int finalPick = gNav->menuPick;
+	gMenuOutcome = gNav->menuPick;
 	DisposeMenuNavigation();
 
-	return finalPick;
+
+	CO_END;
 }

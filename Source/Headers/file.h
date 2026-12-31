@@ -121,6 +121,7 @@ typedef struct
 	int		benchmarkFrames;		// 0 = not benchmarking
 	int		screenshotFrame;
 	const char*	screenshotPath;
+	const char*	script;					// scripted input, see Benchmark.c
 } CommandLineOptions;
 
 //=================================================

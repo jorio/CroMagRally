@@ -199,8 +199,10 @@ static void UpdateMainMenuScreen(void)
 }
 
 
-void DoMainMenuScreen(void)
+CO_FUNC DoMainMenuScreen(void)
 {
+	CO_BEGIN;
+
 do_again:
 	SetupMainMenuScreen();
 
@@ -210,10 +212,11 @@ do_again:
 				/* MAIN LOOP */
 				/*************/
 
-	MenuStyle style = kDefaultMenuStyle;
+	static MenuStyle style;
+	style = kDefaultMenuStyle;
 	style.yOffset = 16;
 
-	int outcome = StartMenu(gMainMenuTree, &style, UpdateMainMenuScreen, DrawObjects);
+	CO_CALL(StartMenu(gMainMenuTree, &style, UpdateMainMenuScreen, DrawObjects));
 
 			/* SAVE PREFS IF THEY CHANGED */
 
@@ -227,53 +230,56 @@ do_again:
 
 			/* RUN NEXT SCREEN */
 
-	switch (outcome)
+	if (gMenuOutcome == MENU_EXITCODE_HELP)
 	{
-		case MENU_EXITCODE_HELP:
-			DoHelpScreen();
-			goto do_again;
-
-		case MENU_EXITCODE_CREDITS:
-			DoCreditsScreen();
-			goto do_again;
-
-		case MENU_EXITCODE_SCOREBOARD:
-			DoScoreboardScreen();
-			goto do_again;
-
-		case MENU_EXITCODE_PHYSICS:
-			DoPhysicsEditor();
-			goto do_again;
-
-		case MENU_EXITCODE_SELFRUNDEMO:
-			PrimeSelfRunningDemo();
-			break;
-		
-		case MENU_EXITCODE_QUITGAME:
-			CleanQuit();
-			break;
+		CO_CALL(DoHelpScreen());
+		goto do_again;
 	}
+	else if (gMenuOutcome == MENU_EXITCODE_CREDITS)
+	{
+		CO_CALL(DoCreditsScreen());
+		goto do_again;
+	}
+	else if (gMenuOutcome == MENU_EXITCODE_SCOREBOARD)
+	{
+		CO_CALL(DoScoreboardScreen());
+		goto do_again;
+	}
+	else if (gMenuOutcome == MENU_EXITCODE_PHYSICS)
+	{
+		CO_CALL(DoPhysicsEditor());
+		goto do_again;
+	}
+	else if (gMenuOutcome == MENU_EXITCODE_SELFRUNDEMO)
+	{
+		PrimeSelfRunningDemo();
+	}
+	else if (gMenuOutcome == MENU_EXITCODE_QUITGAME)
+	{
+		CleanQuit();
+	}
+
 
 		/******************************/
 		/* HANDLE GAME MODE SPECIFICS */
 		/******************************/
 
-	switch(gGameMode)
-	{
 			/* BATTLE MODE:  SELECT TRACK NOW */
 
-		case	GAME_MODE_MULTIPLAYERRACE:
-		case	GAME_MODE_TAG1:
-		case	GAME_MODE_TAG2:
-		case	GAME_MODE_SURVIVAL:
-		case	GAME_MODE_CAPTUREFLAG:
-				if (!gIsNetworkClient)				// clients dont select tracks since they get the info when they join
-				{
-					if (SelectSingleTrack())
-						goto do_again;
-				}
-				break;
+	if (gGameMode == GAME_MODE_MULTIPLAYERRACE
+		|| gGameMode == GAME_MODE_TAG1
+		|| gGameMode == GAME_MODE_TAG2
+		|| gGameMode == GAME_MODE_SURVIVAL
+		|| gGameMode == GAME_MODE_CAPTUREFLAG)
+	{
+		if (!gIsNetworkClient)				// clients dont select tracks since they get the info when they join
+		{
+			CO_CALL(SelectSingleTrack());
+			if (gScreenBailed)
+				goto do_again;
+		}
 	}
+
 
 
 
@@ -300,6 +306,8 @@ do_again:
 	}
 	else
 		gMyNetworkPlayerNum = 0;
+
+	CO_END;
 }
 
 

@@ -46,11 +46,13 @@ static void UpdateFailedMenu(void)
 //
 // Called at end of race when draw context is still visible and active
 //
-// return true if try again
+// Sets gMenuOutcome to 0 if the user retires, or something else to try again
 //
 
-Boolean DoFailedMenu(const char* headerString)
+CO_FUNC DoFailedMenu(const char* headerString)
 {
+	CO_BEGIN;
+
 	{
 		NewObjectDefinitionType def =
 		{
@@ -72,7 +74,8 @@ Boolean DoFailedMenu(const char* headerString)
 		{0 },
 	};
 
-	MenuStyle failedMenuStyle = kDefaultMenuStyle;
+	static MenuStyle failedMenuStyle;
+	failedMenuStyle = kDefaultMenuStyle;
 	failedMenuStyle.standardScale = FAILED_ICON_SCALE;
 	failedMenuStyle.rowHeight = 28;
 	failedMenuStyle.yOffset = 200;
@@ -86,22 +89,19 @@ Boolean DoFailedMenu(const char* headerString)
 
 	gNoCarControls = true;									// nobody has control during this
 
-	int outcome = StartMenu(failedMenu, &failedMenuStyle, UpdateFailedMenu, DrawTerrain);
+	CO_CALL(StartMenu(failedMenu, &failedMenuStyle, UpdateFailedMenu, DrawTerrain));
 
 
 			/***************************/
 			/* SEE IF MAKE A SELECTION */
 			/***************************/
 
-	if (outcome == 0)								// retire
-	{
-		return false;
-	}
-	else											// try again
+	if (gMenuOutcome != 0)							// try again
 	{
 		gGameOver = false;
-		return true;
 	}
+
+	CO_END;
 }
 
 /****************** MOVE FAILED OBJECT ************************/

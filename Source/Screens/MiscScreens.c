@@ -40,6 +40,8 @@ static void MoveCredit(ObjNode *theNode);
 /*    VARIABLES      */
 /*********************/
 
+Boolean gScreenBailed = false;
+
 
 
 
@@ -53,11 +55,18 @@ static void MoveCredit(ObjNode *theNode);
 // If showAndBail == true, then show it and bail out
 //
 
-void DisplayPicture(const char* picturePath, float timeout)
+CO_FUNC DisplayPicture(const char* picturePath, float timeout)
 {
 OGLSetupInputType	viewDef;
-bool				showAndBail = timeout <= 0;
 bool				doKeyText = timeout > 9;
+static bool			showAndBail;
+static float		timeLeft;
+static int			i;
+
+	CO_BEGIN;
+
+	showAndBail = timeout <= 0;
+	timeLeft = timeout;
 
 
 			/* SETUP VIEW */
@@ -107,10 +116,11 @@ bool				doKeyText = timeout > 9;
 
 	if (showAndBail)
 	{
-		int	i;
-
 		for (i = 0; i < 10; i++)
+		{
 			OGL_DrawScene(DrawObjects);
+			CO_YIELD();
+		}
 
 		// TODO: Fade in, I guess?
 	}
@@ -123,22 +133,23 @@ bool				doKeyText = timeout > 9;
 
 					/* MAIN LOOP */
 
-		while (timeout > 0)
+		while (timeLeft > 0)
 		{
 			CalcFramesPerSecond();
 			MoveObjects();
 			OGL_DrawScene(DrawObjects);
+			CO_YIELD();
 
 			ReadKeyboard();
 			if (UserWantsOut())
 				break;
 
-			timeout -= gFramesPerSecondFrac;
+			timeLeft -= gFramesPerSecondFrac;
 		}
 
 				/* FADE OUT */
 
-		OGL_FadeOutScene(DrawObjects, NULL);
+		CO_CALL(OGL_FadeOutScene(DrawObjects, NULL));
 	}
 
 			/* CLEANUP */
@@ -146,6 +157,8 @@ bool				doKeyText = timeout > 9;
 	DeleteAllObjects();
 
 	OGL_DisposeGameView();
+
+	CO_END;
 }
 
 #pragma mark -
@@ -153,8 +166,10 @@ bool				doKeyText = timeout > 9;
 
 /********************* SHOW AGE PICTURE **********************/
 
-void ShowAgePicture(int age)
+CO_FUNC ShowAgePicture(int age)
 {
+	CO_BEGIN;
+
 static const char*	names[NUM_AGES] =
 {
 	":Images:Ages:StoneAgeIntro.jpg",
@@ -162,20 +177,26 @@ static const char*	names[NUM_AGES] =
 	":Images:Ages:IronAgeIntro.jpg"
 };
 
-	DisplayPicture(names[age], 20);
+	CO_CALL(DisplayPicture(names[age], 20));
+
+	CO_END;
 }
 
 
 /********************* SHOW LOADING PICTURE **********************/
 
-void ShowLoadingPicture(void)
+CO_FUNC ShowLoadingPicture(void)
 {
+	CO_BEGIN;
+
 #if ENABLE_LOADING_SCREEN
 FSSpec	spec;
 
 	FSMakeFSSpec(gDataSpec.vRefNum, gDataSpec.parID, ":Images:Loading1.jpg", &spec);
-	DisplayPicture(&spec, -1);
+	CO_CALL(DisplayPicture(&spec, -1));
 #endif
+
+	CO_END;
 }
 
 
@@ -185,10 +206,14 @@ FSSpec	spec;
 
 /********************** DO TITLE SCREEN ***********************/
 
-void DoTitleScreen(void)
+CO_FUNC DoTitleScreen(void)
 {
-	DisplayPicture(":Images:PangeaLogo.jpg", 4.0f);
-	DisplayPicture(":Images:TitleScreen.jpg", 5.0f);
+	CO_BEGIN;
+
+	CO_CALL(DisplayPicture(":Images:PangeaLogo.jpg", 4.0f));
+	CO_CALL(DisplayPicture(":Images:TitleScreen.jpg", 5.0f));
+
+	CO_END;
 }
 
 
@@ -197,8 +222,10 @@ void DoTitleScreen(void)
 
 /******* DO PROGRAM WARM-UP SCREEN AS WE PRELOAD ASSETS **********/
 
-void DoWarmUpScreen(void)
+CO_FUNC DoWarmUpScreen(void)
 {
+	CO_BEGIN;
+
 	OGLSetupInputType	viewDef;
 
 			/* SETUP VIEW */
@@ -211,9 +238,11 @@ void DoWarmUpScreen(void)
 
 			/* SHOW IT */
 
-	for (int i = 0; i < 8; i++)
+	static int i;
+	for (i = 0; i < 8; i++)
 	{
 		OGL_DrawScene(DrawObjects);
+		CO_YIELD();
 		DoSDLMaintenance();
 	}
 
@@ -222,6 +251,8 @@ void DoWarmUpScreen(void)
 	DeleteAllObjects();
 
 	OGL_DisposeGameView();
+
+	CO_END;
 }
 
 
@@ -230,8 +261,10 @@ void DoWarmUpScreen(void)
 
 /********************* DO AGE CONQUERED SCREEN **********************/
 
-void DoAgeConqueredScreen(void)
+CO_FUNC DoAgeConqueredScreen(void)
 {
+	CO_BEGIN;
+
 			/* SETUP */
 
 	SetupConqueredScreen();
@@ -253,6 +286,7 @@ void DoAgeConqueredScreen(void)
 		MoveObjects();
 		MoveParticleGroups();
 		OGL_DrawScene(DrawObjects);
+		CO_YIELD();
 
 		if (UserWantsOut())
 			break;
@@ -260,12 +294,14 @@ void DoAgeConqueredScreen(void)
 
 			/* FADE OUT */
 
-	OGL_FadeOutScene(DrawObjects, MoveObjects);
+	CO_CALL(OGL_FadeOutScene(DrawObjects, MoveObjects));
 
 
 			/* CLEANUP */
 
 	FreeConqueredScreen();
+
+	CO_END;
 }
 
 
@@ -409,9 +445,13 @@ static void MoveTotalTime(ObjNode* theNode)
 
 /********************* DO TOURNEMENT WIN SCREEN **********************/
 
-void DoTournamentWinScreen(void)
+CO_FUNC DoTournamentWinScreen(void)
 {
-float	timer = 0;
+static float	timer;
+
+	CO_BEGIN;
+
+	timer = 0;
 
 			/* SETUP */
 
@@ -434,6 +474,7 @@ float	timer = 0;
 		MoveObjects();
 		MoveParticleGroups();
 		OGL_DrawScene(DrawObjects);
+		CO_YIELD();
 
 		timer += gFramesPerSecondFrac;
 		if (timer > 13.0f && UserWantsOut())
@@ -445,8 +486,10 @@ float	timer = 0;
 
 			/* CLEANUP */
 
-	OGL_FadeOutScene(DrawObjects, MoveObjects);
+	CO_CALL(OGL_FadeOutScene(DrawObjects, MoveObjects));
 	FreeWinScreen();
+
+	CO_END;
 }
 
 
@@ -689,9 +732,13 @@ OGLMatrix4x4			m,m3,m2;
 
 /********************** DO CREDITS SCREEN ***********************/
 
-void DoCreditsScreen(void)
+CO_FUNC DoCreditsScreen(void)
 {
-float	timer = 51.5f;
+static float	timer;
+
+	CO_BEGIN;
+
+	timer = 51.5f;
 
 			/* SETUP */
 
@@ -714,6 +761,7 @@ float	timer = 51.5f;
 		MoveObjects();
 		MoveParticleGroups();
 		OGL_DrawScene(DrawObjects);
+		CO_YIELD();
 
 		if (UserWantsOut())
 			break;
@@ -722,7 +770,7 @@ float	timer = 51.5f;
 	}
 
 	gGameView->fadeOutDuration = .5f;
-	OGL_FadeOutScene(DrawObjects, MoveObjects);
+	CO_CALL(OGL_FadeOutScene(DrawObjects, MoveObjects));
 
 
 			/* CLEANUP */
@@ -730,6 +778,8 @@ float	timer = 51.5f;
 	DeleteAllObjects();
 	DisposeAllBG3DContainers();
 	OGL_DisposeGameView();
+
+	CO_END;
 }
 
 
@@ -928,8 +978,10 @@ static void MoveCredit(ObjNode *theNode)
 
 /************** DO HELP SCREEN *********************/
 
-void DoHelpScreen(void)
+CO_FUNC DoHelpScreen(void)
 {
+	CO_BEGIN;
+
 OGLSetupInputType	viewDef;
 OGLColorRGBA		ambientColor = { .5, .5, .5, 1 };
 OGLColorRGBA		fillColor1 = { 1.0, 1.0, 1.0, 1 };
@@ -1051,6 +1103,7 @@ OGLVector3D			fillDirection1 = { .9, -.3, -1 };
 		ReadKeyboard();
 		MoveObjects();
 		OGL_DrawScene(DrawObjects);
+		CO_YIELD();
 	}
 
 
@@ -1058,7 +1111,7 @@ OGLVector3D			fillDirection1 = { .9, -.3, -1 };
 			/* CLEANUP */
 			/***********/
 
-	OGL_FadeOutScene(DrawObjects, MoveObjects);
+	CO_CALL(OGL_FadeOutScene(DrawObjects, MoveObjects));
 
 	DeleteAllObjects();
 	FreeAllSkeletonFiles(-1);
@@ -1066,5 +1119,7 @@ OGLVector3D			fillDirection1 = { .9, -.3, -1 };
 	DisposeSpriteGroup(SPRITE_GROUP_MAINMENU);
 	OGL_DisposeGameView();
 
+
+	CO_END;
 }
 

@@ -85,11 +85,8 @@ Boolean Benchmark_EndFrame(void)
 	return true;
 }
 
-void Benchmark_TakeScreenshotIfNeeded(void)
+static void SaveScreenshot(const char* path)
 {
-	if (!gCommandLine.screenshotPath || gBenchFrame != gCommandLine.screenshotFrame)
-		return;
-
 	int w = gGameWindowWidth;
 	int h = gGameWindowHeight;
 	SDL_Surface* surface = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_RGBA32);
@@ -98,6 +95,129 @@ void Benchmark_TakeScreenshotIfNeeded(void)
 
 	glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, surface->pixels);
 	SDL_FlipSurface(surface, SDL_FLIP_VERTICAL);
-	SDL_SaveBMP(surface, gCommandLine.screenshotPath);
+	SDL_SaveBMP(surface, path);
 	SDL_DestroySurface(surface);
+}
+
+void Benchmark_TakeScreenshotIfNeeded(void)
+{
+	if (gCommandLine.screenshotPath && gBenchFrame == gCommandLine.screenshotFrame)
+		SaveScreenshot(gCommandLine.screenshotPath);
+}
+
+/********************** INPUT SCRIPT ************************/
+//
+// Presses keys at given frames, so that menus can be tested without a user.
+// The game runs with a fixed timestep of 1/60 s meanwhile.
+//
+// Usage: --script "60:Return 120:Down 130:B+R+I:10 200:shot=menu.bmp 210:autopilot 300:quit"
+//
+// Each item is FRAME:ACTION. Keys go by their SDL names, with '_' for spaces
+// (e.g. Left_Shift), are joined with '+', and may be followed by :DURATION in frames.
+//
+
+#define DEFAULT_KEY_DURATION 4
+
+static int		gScriptFrame;
+static Boolean	gScriptKeys[SDL_SCANCODE_COUNT];
+
+static void RunScriptCommands(void)
+{
+	const char* cursor = gCommandLine.script;
+	char action[256];
+	int frame;
+	int n;
+
+	while (SDL_sscanf(cursor, " %d:%255s%n", &frame, action, &n) == 2)
+	{
+		cursor += n;
+
+		if (frame != gScriptFrame)
+			continue;
+
+		if (0 == SDL_strncmp(action, "shot=", 5))
+			SaveScreenshot(action + 5);
+		else if (0 == SDL_strcmp(action, "autopilot"))
+			gAutoPilot = !gAutoPilot;
+
+		SDL_Log("SCRIPT frame=%d %s (ingame=%d paused=%d track=%d objs=%d ptrs=%d)", frame, action,
+			gIsInGame, gGamePaused, gTrackNum, gNumObjectNodes, gNumPointers);
+	}
+}
+
+void InputScript_EndFrame(void)
+{
+	if (!IsInputScriptRunning())
+		return;
+
+	RunScriptCommands();
+	gScriptFrame++;
+}
+
+static void UpdateScriptKeys(void)
+{
+	const char* cursor = gCommandLine.script;
+	char action[256];
+	int frame;
+	int n;
+
+	SDL_memset(gScriptKeys, 0, sizeof(gScriptKeys));
+
+	while (SDL_sscanf(cursor, " %d:%255s%n", &frame, action, &n) == 2)
+	{
+		cursor += n;
+
+		int duration = DEFAULT_KEY_DURATION;
+		char* colon = SDL_strchr(action, ':');
+		if (colon)
+		{
+			*colon = '\0';
+			duration = SDL_atoi(colon + 1);
+		}
+
+		if (gScriptFrame < frame || gScriptFrame >= frame + duration)
+			continue;
+
+		char* savePtr = NULL;
+		for (char* key = SDL_strtok_r(action, "+", &savePtr); key; key = SDL_strtok_r(NULL, "+", &savePtr))
+		{
+			for (char* c = key; *c; c++)
+			{
+				if (*c == '_')
+					*c = ' ';
+			}
+
+			gScriptKeys[SDL_GetScancodeFromName(key)] = true;
+		}
+	}
+}
+
+Boolean InputScript_IsKeyDown(int scancode)
+{
+	static int lastFrame = -1;
+
+	if (lastFrame != gScriptFrame)
+	{
+		lastFrame = gScriptFrame;
+		UpdateScriptKeys();
+	}
+
+	return gScriptKeys[scancode];
+}
+
+Boolean InputScript_WantsQuit(void)
+{
+	const char* cursor = gCommandLine.script;
+	char action[256];
+	int frame;
+	int n;
+
+	while (cursor && SDL_sscanf(cursor, " %d:%255s%n", &frame, action, &n) == 2)
+	{
+		cursor += n;
+		if (gScriptFrame >= frame && 0 == SDL_strcmp(action, "quit"))
+			return true;
+	}
+
+	return false;
 }

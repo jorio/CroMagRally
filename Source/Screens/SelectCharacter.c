@@ -11,6 +11,7 @@
 /****************************/
 
 #include "game.h"
+#include "miscscreens.h"
 
 /****************************/
 /*    PROTOTYPES            */
@@ -48,8 +49,10 @@ static ObjNode	*gCharacterArrow;
 // Return true if user aborts.
 //
 
-Boolean DoCharacterSelectScreen(short whichPlayer, Boolean allowAborting)
+CO_FUNC DoCharacterSelectScreen(short whichPlayer, Boolean allowAborting)
 {
+	CO_BEGIN;
+
 	SetupCharacterSelectScreen(whichPlayer);
 	MakeFadeEvent(true);
 
@@ -77,25 +80,28 @@ Boolean DoCharacterSelectScreen(short whichPlayer, Boolean allowAborting)
 		ReadKeyboard();
 		MoveObjects();
 		OGL_DrawScene(DrawObjects);
+		CO_YIELD();
 	}
 
 			/***********/
 			/* CLEANUP */
 			/***********/
 
-	OGL_FadeOutScene(DrawObjects, MoveObjects);
+	CO_CALL(OGL_FadeOutScene(DrawObjects, MoveObjects));
 	FreeCharacterSelectArt();
 	OGL_DisposeGameView();
 
-	if (gSelectedCharacterIndex == -1)										// see if user bailed
-		return(true);
+	gScreenBailed = gSelectedCharacterIndex == -1;							// see if user bailed
+	if (gScreenBailed)
+		CO_RETURN();
 
 
 		/* SET CHARACTER TYPE SELECTED */
 
 	gPlayerInfo[whichPlayer].sex = gSelectedCharacterIndex;
 
-	return(false);
+
+	CO_END;
 }
 
 

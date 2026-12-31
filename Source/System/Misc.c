@@ -392,7 +392,7 @@ static UnsignedWide time;
 UnsignedWide currTime;
 unsigned long deltaTime;
 
-	if (IsBenchmarkRunning())					// fixed timestep so that every run is identical
+	if (IsBenchmarkRunning() || IsInputScriptRunning())	// fixed timestep so that every run is identical
 	{
 		gFramesPerSecond = 60.0f;
 		gFramesPerSecondFrac = 1.0f / 60.0f;

@@ -69,61 +69,46 @@ static int		gNumVehiclesToChooseFrom;
 
 /******************* DO MULTIPLAYER VEHICLE SELECTIONS ********************/
 
-Boolean DoMultiPlayerVehicleSelections(void)
+CO_FUNC DoMultiPlayerVehicleSelections(void)
 {
+	static short currentScreen;
+	const short screensPerPlayer = 2;
+
+	CO_BEGIN;
+
 	if (gNetGameInProgress)
 	{
 		// TODO: We should allow bailing out of Character/Vehicle Select screens, even if we started a net game.
-		DoCharacterSelectScreen(gMyNetworkPlayerNum, false);		// get player's sex
-		DoVehicleSelectScreen(gMyNetworkPlayerNum, false);			// get this player's vehicle
+		CO_CALL(DoCharacterSelectScreen(gMyNetworkPlayerNum, false));		// get player's sex
+		CO_CALL(DoVehicleSelectScreen(gMyNetworkPlayerNum, false));			// get this player's vehicle
 		PlayerBroadcastVehicleType();								// tell other net players about my type
 		GetVehicleSelectionFromNetPlayers();						// get types from other net players
-		return false;
+		gScreenBailed = false;
+		CO_RETURN();
 	}
-	else
+
+	currentScreen = 0;
+
+	while (currentScreen < screensPerPlayer * gNumLocalPlayers)
 	{
-		short currentScreen = 0;
-		short screensPerPlayer = 2;
-		bool bailed;
+		gCurrentPlayerNum = currentScreen / screensPerPlayer;
 
-		while (currentScreen < screensPerPlayer * gNumLocalPlayers)
-		{
-			gCurrentPlayerNum = currentScreen / screensPerPlayer;
-			int screenToShow = currentScreen % screensPerPlayer;
+		if (currentScreen % screensPerPlayer == 0)
+			CO_CALL(DoCharacterSelectScreen(gCurrentPlayerNum, true));
+		else
+			CO_CALL(DoVehicleSelectScreen(gCurrentPlayerNum, true));
 
-			switch (screenToShow)
-			{
-				case 0:
-					bailed = DoCharacterSelectScreen(gCurrentPlayerNum, true);
-					break;
-
-				case 1:
-					bailed = DoVehicleSelectScreen(gCurrentPlayerNum, true);
-					break;
-
-				default:
-					DoFatalAlert("Unknown MP prep screen %d", screenToShow);
-			}
-
-			if (bailed)
-			{
-				if (currentScreen == 0)
-				{
-					return true;	// bail
-				}
-				else
-				{
-					currentScreen--;
-				}
-			}
-			else
-			{
-				currentScreen++;
-			}
-		}
-
-		return false;
+		if (!gScreenBailed)
+			currentScreen++;
+		else if (currentScreen > 0)
+			currentScreen--;
+		else
+			CO_RETURN();			// bail (gScreenBailed is still set)
 	}
+
+	gScreenBailed = false;
+
+	CO_END;
 }
 
 
@@ -132,10 +117,15 @@ Boolean DoMultiPlayerVehicleSelections(void)
 // Return true if user aborts.
 //
 
-Boolean DoVehicleSelectScreen(short whichPlayer, Boolean allowAborting)
+CO_FUNC DoVehicleSelectScreen(short whichPlayer, Boolean allowAborting)
 {
+	CO_BEGIN;
+
 	if (gTrackNum == TRACK_NUM_ATLANTIS)		// dont select this on atlantis
-		return(false);
+	{
+		gScreenBailed = false;
+		CO_RETURN();
+	}
 
 	SetupVehicleSelectScreen(whichPlayer);
 	MakeFadeEvent(true);
@@ -164,13 +154,15 @@ Boolean DoVehicleSelectScreen(short whichPlayer, Boolean allowAborting)
 		ReadKeyboard();
 		MoveObjects();
 		OGL_DrawScene(DrawObjects);
+		CO_YIELD();
 	}
 
 			/***********/
 			/* CLEANUP */
 			/***********/
 
-	bool bailed = gSelectedVehicleIndex == -1;								// see if user bailed
+	static bool bailed;
+	bailed = gSelectedVehicleIndex == -1;								// see if user bailed
 
 	if (!bailed)
 	{
@@ -183,18 +175,20 @@ Boolean DoVehicleSelectScreen(short whichPlayer, Boolean allowAborting)
 		}
 	}
 
-	OGL_FadeOutScene(DrawObjects, MoveObjects);
+	CO_CALL(OGL_FadeOutScene(DrawObjects, MoveObjects));
 	FreeVehicleSelectArt();
 
+	gScreenBailed = bailed;
 	if (bailed)
-		return(true);
+		CO_RETURN();
 
 
 		/* SET VEHICLE TYPE SELECTED */
 
 	gPlayerInfo[whichPlayer].vehicleType = gSelectedVehicleIndex;
 
-	return(false);
+
+	CO_END;
 }
 
 

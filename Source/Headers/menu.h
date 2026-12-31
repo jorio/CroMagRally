@@ -1,5 +1,7 @@
 #pragma once
 
+#include "coop.h"
+
 #include "localization.h"
 
 #define MAX_MENU_CYCLER_CHOICES		12
@@ -104,7 +106,9 @@ extern const MenuStyle kDefaultMenuStyle;
 
 void RegisterMenu(const MenuItem* menus);
 
-int StartMenu(
+extern int gMenuOutcome;		// result of StartMenu
+
+CO_FUNC StartMenu(
 		const MenuItem* menu,
 		const MenuStyle* style,
 		void (*updateRoutine)(void),

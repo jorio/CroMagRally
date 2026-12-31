@@ -3,6 +3,7 @@
 // This file is part of Cro-Mag Rally. https://github.com/jorio/CroMagRally
 
 #include "game.h"
+#include "benchmark.h"
 
 extern SDL_Window* gSDLWindow;
 
@@ -108,6 +109,17 @@ static void UpdateRawKeyboardStates(void)
 	const bool* keystate = SDL_GetKeyboardState(&numkeys);
 
 	int minNumKeys = GAME_MIN(numkeys, SDL_SCANCODE_COUNT);
+
+	// Scripted keys (for automated tests)
+	if (IsInputScriptRunning())
+	{
+		if (InputScript_WantsQuit())
+			CleanQuit();
+
+		for (int i = 0; i < minNumKeys; i++)
+			UpdateKeyState(&gKeyboardStates[i], InputScript_IsKeyDown(i));
+		return;
+	}
 
 	for (int i = 0; i < minNumKeys; i++)
 		UpdateKeyState(&gKeyboardStates[i], keystate[i]);

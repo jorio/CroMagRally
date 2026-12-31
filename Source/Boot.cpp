@@ -122,6 +122,13 @@ static void ParseCommandLine(int argc, char** argv)
 			gCommandLine.screenshotPath = argv[i + 2];
 			i += 2;
 		}
+		else if (argument == "--script")		// scripted input, see Benchmark.c
+		{
+			GAME_ASSERT_MESSAGE(i + 1 < argc, "script unspecified");
+			gCommandLine.script = argv[i + 1];
+			gCommandLine.vsync = 0;
+			i += 1;
+		}
 		else if (argument == "--stats")
 			gDebugMode = 1;
 		else if (argument == "--no-vsync")
@@ -242,7 +249,10 @@ int main(int argc, char** argv)
 	try
 	{
 		Boot(argc, argv);
-		GameMain();
+		while (!GameMain())
+		{
+			// one frame per call
+		}
 	}
 	catch (Pomme::QuitRequest&)
 	{

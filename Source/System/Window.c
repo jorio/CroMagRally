@@ -178,18 +178,24 @@ float	fps = gFramesPerSecondFrac;
 
 /***************** FREEZE-FRAME FADE OUT ********************/
 
-void OGL_FadeOutScene(void (*drawCall)(void), void (*moveCall)(void))
+CO_FUNC OGL_FadeOutScene(void (*drawCall)(void), void (*moveCall)(void))
 {
+	CO_BEGIN;
+
 	if (gDebugMode)
 	{
 		gGammaFadePercent = 0;
-		return;
+		CO_RETURN();
 	}
 
-	ObjNode* fader = MakeFadeEvent(false);
-	FaderData* faderData = GetSpecialData(fader, FaderData);
+	static ObjNode* fader;
+	static FaderData* faderData;
+	static long pFaderFrameCount;
 
-	long pFaderFrameCount = faderData->frameCounter;
+	fader = MakeFadeEvent(false);
+	faderData = GetSpecialData(fader, FaderData);
+
+	pFaderFrameCount = faderData->frameCounter;
 
 	while (!faderData->done)
 	{
@@ -209,6 +215,7 @@ void OGL_FadeOutScene(void (*drawCall)(void), void (*moveCall)(void))
 		}
 
 		OGL_DrawScene(drawCall);
+		CO_YIELD();
 	}
 
 	// Draw one more blank frame
@@ -216,6 +223,7 @@ void OGL_FadeOutScene(void (*drawCall)(void), void (*moveCall)(void))
 	CalcFramesPerSecond();
 	DoSDLMaintenance();
 	OGL_DrawScene(drawCall);
+	CO_YIELD();
 
 	if (gGameView->fadeSound)
 	{
@@ -224,6 +232,8 @@ void OGL_FadeOutScene(void (*drawCall)(void), void (*moveCall)(void))
 		StopAllEffectChannels();
 		FadeSound(1);		// restore sound volume for new playback
 	}
+
+	CO_END;
 }
 
 

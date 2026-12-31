@@ -11,6 +11,7 @@
 
 #include "game.h"
 #include "miscscreens.h"
+#include "coop.h"
 #include "network.h"
 #include "benchmark.h"
 #include <SDL3/SDL.h>
@@ -22,18 +23,18 @@
 
 static void InitArea(void);
 static void CleanupLevel(void);
-static void PlayArea(void);
-static Boolean PlayGame(void);
+static CO_FUNC PlayArea(void);
+static CO_FUNC PlayGame(void);
 
-static Boolean PlayGame_MultiplayerRace(void);
-static Boolean PlayGame_Practice(void);
-static Boolean PlayGame_Tournament(void);
-static Boolean PlayGame_Tag(void);
-static Boolean PlayGame_Survival(void);
-static Boolean PlayGame_CaptureTheFlag(void);
+static CO_FUNC PlayGame_MultiplayerRace(void);
+static CO_FUNC PlayGame_Practice(void);
+static CO_FUNC PlayGame_Tournament(void);
+static CO_FUNC PlayGame_Tag(void);
+static CO_FUNC PlayGame_Survival(void);
+static CO_FUNC PlayGame_CaptureTheFlag(void);
 static void UpdateGameModeSpecifics(void);
 
-static void TallyTokens(void);
+static CO_FUNC TallyTokens(void);
 
 
 /****************************/
@@ -133,7 +134,7 @@ OSErr		iErr;
 
 	InitDefaultPrefs();
 	LoadPrefs();										// attempt to read from prefs file
-	if (IsBenchmarkRunning())
+	if (IsBenchmarkRunning() || IsInputScriptRunning())
 		gGamePrefs.fullscreen = false;
 	SetFullscreenMode(true);
 
@@ -174,14 +175,14 @@ void InitDefaultPrefs(void)
 
 /******************** PLAY GAME ************************/
 //
-// Return true if user bailed before game started
-//
 // NOTE:  	at this point the network connections have already been established between Host and Clients for
 //			network games.
 //
 
-static Boolean PlayGame(void)
+static CO_FUNC PlayGame(void)
 {
+	CO_BEGIN;
+
 	UnlockPlayerGamepadMapping();
 
 	if (gNetGameInProgress)
@@ -189,68 +190,51 @@ static Boolean PlayGame(void)
 
 	if (!gIsSelfRunningDemo && gNumLocalPlayers > 1)
 	{
-		if (DoLocalGatherScreen())
-			return true;
+		CO_CALL(DoLocalGatherScreen());
+		if (gScreenBailed)
+			CO_RETURN();
 		LockPlayerGamepadMapping();
 	}
 
-	bool bailed = false;
+	gScreenBailed = false;
 
-	switch(gGameMode)
-	{
-		case	GAME_MODE_PRACTICE:
-				bailed = PlayGame_Practice();
-				break;
-
-		case	GAME_MODE_TOURNAMENT:
-				bailed = PlayGame_Tournament();
-				break;
-
-		case	GAME_MODE_MULTIPLAYERRACE:
-				bailed = PlayGame_MultiplayerRace();
-				break;
-
-		case	GAME_MODE_TAG1:
-		case	GAME_MODE_TAG2:
-				bailed = PlayGame_Tag();
-				break;
-
-		case	GAME_MODE_SURVIVAL:
-				bailed = PlayGame_Survival();
-				break;
-
-		case	GAME_MODE_CAPTUREFLAG:
-				bailed = PlayGame_CaptureTheFlag();
-				break;
-
-		default:
-				DoFatalAlert("PlayGame: unknown game mode");
-	}
+	if (gGameMode == GAME_MODE_PRACTICE)
+		CO_CALL(PlayGame_Practice());
+	else if (gGameMode == GAME_MODE_TOURNAMENT)
+		CO_CALL(PlayGame_Tournament());
+	else if (gGameMode == GAME_MODE_MULTIPLAYERRACE)
+		CO_CALL(PlayGame_MultiplayerRace());
+	else if (gGameMode == GAME_MODE_TAG1 || gGameMode == GAME_MODE_TAG2)
+		CO_CALL(PlayGame_Tag());
+	else if (gGameMode == GAME_MODE_SURVIVAL)
+		CO_CALL(PlayGame_Survival());
+	else if (gGameMode == GAME_MODE_CAPTUREFLAG)
+		CO_CALL(PlayGame_CaptureTheFlag());
+	else
+		DoFatalAlert("PlayGame: unknown game mode");
 
 
 	UnlockPlayerGamepadMapping();
 
 
-	if (bailed)
-		return true;
-
-
 		/* UPDATE ANY SAVED PLAYER FILE THAT'S ACTIVE */
 
-	if (!gIsSelfRunningDemo)
+	if (!gScreenBailed && !gIsSelfRunningDemo)
 		SavePlayerFile();
 
-	return(false);
+	CO_END;
 }
 
 
 /******************** PLAY GAME: PRACTICE ************************/
 //
-// return true if user aborted before game started
+// Leaves gScreenBailed set if user aborted before game started
 //
 
-static Boolean PlayGame_Practice(void)
+static CO_FUNC PlayGame_Practice(void)
 {
+	CO_BEGIN;
+
 	gMyNetworkPlayerNum = 0;								// no networking in practice mode
 
 
@@ -282,8 +266,9 @@ select_track:
 	}
 	else
 	{
-		if (SelectSingleTrack())
-			return(true);
+		CO_CALL(SelectSingleTrack());
+		if (gScreenBailed)
+			CO_RETURN();
 	}
 
 
@@ -321,9 +306,11 @@ select_sex:
 	}
 	else
 	{
-		if (DoCharacterSelectScreen(0, true))					// determine sex
+		CO_CALL(DoCharacterSelectScreen(0, true));				// determine sex
+		if (gScreenBailed)
 			goto select_track;
-		if (DoVehicleSelectScreen(0, true))						// get vehicle for only player, player 0
+		CO_CALL(DoVehicleSelectScreen(0, true));				// get vehicle for only player, player 0
+		if (gScreenBailed)
 			goto select_sex;
 	}
 
@@ -332,7 +319,7 @@ select_sex:
         /* LOAD ALL OF THE ART & STUFF */
 
 	if (!gNetGameInProgress)									// dont show intro if Net since we're already showing it
-		ShowLoadingPicture();									// show track intro screen
+		CO_CALL(ShowLoadingPicture());									// show track intro screen
 
 	InitArea();
 
@@ -341,17 +328,18 @@ select_sex:
         /* PLAY IT */
         /***********/
 
-	PlayArea();
+	CO_CALL(PlayArea());
 
 		/* CLEANUP LEVEL */
 
-	FadeOutArea();
+	CO_CALL(FadeOutArea());
 	CleanupLevel();
 
 	gAutoPilot = false;										// make sure we turn this off!!
 	gIsSelfRunningDemo = false;								// and disble SRD
 
-	return(false);
+
+	CO_END;
 }
 
 
@@ -360,13 +348,19 @@ select_sex:
 // Game loop for 1-player tournament mode.
 //
 //
-// return true if user aborted before game started
+// Leaves gScreenBailed set if user aborted before game started
 //
 
-static Boolean PlayGame_Tournament(void)
+static CO_FUNC PlayGame_Tournament(void)
 {
-Boolean	canAbort = true;									// player can abort only at beginning
-short	placeToWin,startStage;
+static Boolean	canAbort;									// player can abort only at beginning
+static short	placeToWin,startStage;
+static int		tournamentStage;
+static bool		objectiveCompleted;
+
+	CO_BEGIN;
+
+	canAbort = true;
 
 	if (gGamePrefs.difficulty <= DIFFICULTY_EASY)			// in easy mode, 3rd place will do
 		placeToWin = 2;
@@ -380,8 +374,9 @@ short	placeToWin,startStage;
 	InitPlayerInfo_Game();									// init player info for entire game
 
 
-	if (DoCharacterSelectScreen(0, true))					// determine sex
-		return(true);
+	CO_CALL(DoCharacterSelectScreen(0, true));				// determine sex
+	if (gScreenBailed)
+		CO_RETURN();
 
 			/*************************************************************************/
 			/* GO THRU EACH AGE, STARTING WITH THE ONE THE USER SELECTED IN THE MENU */
@@ -393,7 +388,7 @@ short	placeToWin,startStage;
 
 					/* SHOW THE AGE PICTURE */
 
-		ShowAgePicture(gTheAge);
+		CO_CALL(ShowAgePicture(gTheAge));
 
 		if (GetNumAgesCompleted() >= NUM_AGES					// if won game, then start stage @ 0
 			|| gGamePrefs.difficulty >= DIFFICULTY_HARD			// always start @ stage 0 in hard modes
@@ -413,32 +408,34 @@ short	placeToWin,startStage;
 			// No-op -- It's pointless to let the player pick a car if we're starting on
 			// Atlantis because it's the last level and it forces using the submarine.
 		}
-		else if (DoVehicleSelectScreen(0, canAbort))			// select vehicle for player #0
+		else
 		{
-			return true;										// user bailed from vehicle select
+			CO_CALL(DoVehicleSelectScreen(0, canAbort));		// select vehicle for player #0
+			if (gScreenBailed)
+				CO_RETURN();									// user bailed from vehicle select
 		}
 
 					/*******************************/
 					/* PLAY EACH LEVEL OF THIS AGE */
 					/*******************************/
 
-		for (int tournamentStage = startStage; tournamentStage < TRACKS_PER_AGE; tournamentStage++)
+		for (tournamentStage = startStage; tournamentStage < TRACKS_PER_AGE; tournamentStage++)
 		{
 			gTrackNum = GetTrackNumFromAgeStage(gTheAge, tournamentStage);	// get global track # to play
 
-			ShowLoadingPicture();									// show track intro screen
+			CO_CALL(ShowLoadingPicture());									// show track intro screen
 
 			InitArea();
-			PlayArea();
+			CO_CALL(PlayArea());
 
 			// Added variables to keep track of separate objectives
 			bool hasGoodPosition = (gPlayerInfo[0].place <= placeToWin);
 			bool hasAllTokens = (gTotalTokens >= MAX_TOKENS);
-			bool objectiveCompleted = hasGoodPosition && hasAllTokens && gPlayerInfo[0].raceComplete;
+			objectiveCompleted = hasGoodPosition && hasAllTokens && gPlayerInfo[0].raceComplete;
 
 			if (hasGoodPosition && gPlayerInfo[0].raceComplete)
 			{
-				TallyTokens(); // Only tally if finished and in high enough race position!
+				CO_CALL(TallyTokens()); // Only tally if finished and in high enough race position!
 			}
 
 					/* SEE IF DIDNT COME IN 1ST PLACE OR DIDNT GET ALL THE TOKENS */
@@ -447,9 +444,8 @@ short	placeToWin,startStage;
 			{
 				if (gNumRetriesRemaining > 0)										// see if there are any retries remaining
 				{
-					const char* s = Localize(STR_1_TRY_REMAINING + gNumRetriesRemaining - 1);
-
-					if (DoFailedMenu(s))												// returns true if want to retry
+					CO_CALL(DoFailedMenu(Localize(STR_1_TRY_REMAINING + gNumRetriesRemaining - 1)));
+					if (gMenuOutcome != 0)												// see if want to retry
 					{
 						tournamentStage--;											// back up, so "next" will put us back here again
 						gNumRetriesRemaining--;
@@ -478,16 +474,16 @@ short	placeToWin,startStage;
 
 				/* CLEANUP TRACK */
 
-			FadeOutArea();
+			CO_CALL(FadeOutArea());
 			CleanupLevel();
 
 			if (gGameOver)													// see if its over
-				return(false);
+				CO_RETURN();
 		}
 
 			/* NEXT AGE */
 
-		DoAgeConqueredScreen();
+		CO_CALL(DoAgeConqueredScreen());
 
 
 		canAbort = false;
@@ -496,10 +492,11 @@ short	placeToWin,startStage;
 
 			/* WE WON!! */
 
-	DoTournamentWinScreen();
+	CO_CALL(DoTournamentWinScreen());
 
 
-	return(false);
+
+	CO_END;
 }
 
 /******************** PLAY GAME: MULTIPLAYER RACE ************************/
@@ -508,11 +505,13 @@ short	placeToWin,startStage;
 //
 // gTrackNum has already been set by the Host
 //
-// return true if user aborted before game started
+// Leaves gScreenBailed set if user aborted before game started
 //
 
-static Boolean PlayGame_MultiplayerRace(void)
+static CO_FUNC PlayGame_MultiplayerRace(void)
 {
+	CO_BEGIN;
+
 			/* SET PLAYER INFO */
 
 	InitPlayerInfo_Game();											// init player info for entire game
@@ -527,26 +526,28 @@ static Boolean PlayGame_MultiplayerRace(void)
 			// Must do this after InitPlayerInfo_Game above!
 			//
 
-	if (DoMultiPlayerVehicleSelections())
-		return true;
+	CO_CALL(DoMultiPlayerVehicleSelections());
+	if (gScreenBailed)
+		CO_RETURN();
 
 
 			/* LOAD TRACK */
 
-	ShowLoadingPicture();									// show track intro screen
+	CO_CALL(ShowLoadingPicture());									// show track intro screen
 	InitArea();
 
 			/* PLAY TRACK */
 
-	PlayArea();
+	CO_CALL(PlayArea());
 
 
 			/* CLEANUP LEVEL */
 
-	FadeOutArea();
+	CO_CALL(FadeOutArea());
 	CleanupLevel();
 
-	return false;
+
+	CO_END;
 }
 
 
@@ -554,11 +555,13 @@ static Boolean PlayGame_MultiplayerRace(void)
 //
 // Multiplayer tag can be a 2-player splitscreen or network.
 //
-// return true if user aborted before game started
+// Leaves gScreenBailed set if user aborted before game started
 //
 
-static Boolean PlayGame_Tag(void)
+static CO_FUNC PlayGame_Tag(void)
 {
+	CO_BEGIN;
+
 
 			/* SET PLAYER INFO */
 
@@ -574,13 +577,14 @@ static Boolean PlayGame_Tag(void)
 			// Must do this after InitPlayerInfo_Game above!
 			//
 
-	if (DoMultiPlayerVehicleSelections())
-		return true;
+	CO_CALL(DoMultiPlayerVehicleSelections());
+	if (gScreenBailed)
+		CO_RETURN();
 
 
 			/* INIT TRACK */
 
-	ShowLoadingPicture();
+	CO_CALL(ShowLoadingPicture());
 	InitArea();
 
 
@@ -594,25 +598,28 @@ static Boolean PlayGame_Tag(void)
         /* PLAY IT */
         /***********/
 
-	PlayArea();
+	CO_CALL(PlayArea());
 
 
 		/* CLEANUP LEVEL */
 
-	FadeOutArea();
+	CO_CALL(FadeOutArea());
 	CleanupLevel();
 
-	return false;
+
+	CO_END;
 }
 
 
 /******************** PLAY GAME: SURVIVAL ************************/
 //
-// return true if user aborted before game started
+// Leaves gScreenBailed set if user aborted before game started
 //
 
-static Boolean PlayGame_Survival(void)
+static CO_FUNC PlayGame_Survival(void)
 {
+	CO_BEGIN;
+
 
 			/* SET PLAYER INFO */
 
@@ -628,13 +635,14 @@ static Boolean PlayGame_Survival(void)
 			// Must do this after InitPlayerInfo_Game above!
 			//
 
-	if (DoMultiPlayerVehicleSelections())
-		return true;
+	CO_CALL(DoMultiPlayerVehicleSelections());
+	if (gScreenBailed)
+		CO_RETURN();
 
 
 			/* INIT TRACK */
 
-	ShowLoadingPicture();									// show intro screen
+	CO_CALL(ShowLoadingPicture());									// show intro screen
 	InitArea();
 	gNumPlayersEliminated = 0;
 
@@ -643,25 +651,28 @@ static Boolean PlayGame_Survival(void)
         /* PLAY IT */
         /***********/
 
-	PlayArea();
+	CO_CALL(PlayArea());
 
 
 		/* CLEANUP LEVEL */
 
-	FadeOutArea();
+	CO_CALL(FadeOutArea());
 	CleanupLevel();
 
-	return false;
+
+	CO_END;
 }
 
 
 /******************** PLAY GAME: CAPTURE THE FLAG ************************/
 //
-// return true if user aborted before game started
+// Leaves gScreenBailed set if user aborted before game started
 //
 
-static Boolean PlayGame_CaptureTheFlag(void)
+static CO_FUNC PlayGame_CaptureTheFlag(void)
 {
+	CO_BEGIN;
+
 
 			/* SET PLAYER INFO */
 
@@ -679,13 +690,14 @@ static Boolean PlayGame_CaptureTheFlag(void)
 			// Must do this after InitPlayerInfo_Game above!
 			//
 
-	if (DoMultiPlayerVehicleSelections())
-		return true;
+	CO_CALL(DoMultiPlayerVehicleSelections());
+	if (gScreenBailed)
+		CO_RETURN();
 
 
 			/* INIT TRACK */
 
-	ShowLoadingPicture();									// show intro screen
+	CO_CALL(ShowLoadingPicture());									// show intro screen
 	InitArea();
 
 
@@ -693,15 +705,16 @@ static Boolean PlayGame_CaptureTheFlag(void)
         /* PLAY IT */
         /***********/
 
-	PlayArea();
+	CO_CALL(PlayArea());
 
 
 		/* CLEANUP LEVEL */
 
-	FadeOutArea();
+	CO_CALL(FadeOutArea());
 	CleanupLevel();
 
-	return false;
+
+	CO_END;
 }
 
 #pragma mark -
@@ -712,13 +725,21 @@ static Boolean PlayGame_CaptureTheFlag(void)
 // Called @ end of tournament game to do token tally effect
 //
 
-static void TallyTokens(void)
+static CO_FUNC TallyTokens(void)
 {
-Byte	stage = 0;
-float	stageTimer;
+static Byte		stage;
+static float	stageTimer;
 char	s[32];
-Boolean	done = false;
-ObjNode* bigArrowhead = NULL;
+static Boolean	done;
+static ObjNode*	bigArrowhead;
+static ObjNode*	counterText;
+static int		tokensTallied;
+
+	CO_BEGIN;
+
+	stage = 0;
+	done = false;
+	bigArrowhead = NULL;
 
 	if (gFinalPlaceObj)
 	{
@@ -728,9 +749,9 @@ ObjNode* bigArrowhead = NULL;
 
 	stageTimer = 0;
 
-	int tokensTallied = 0;
+	tokensTallied = 0;
 
-	ObjNode* counterText = NULL;
+	counterText = NULL;
 
 	while(!done)
 	{
@@ -875,11 +896,14 @@ ObjNode* bigArrowhead = NULL;
 		ReadKeyboard();
 		DoPlayerTerrainUpdate();							// need to call this to keep supertiles active
 		OGL_DrawScene(DrawTerrain);
+		CO_YIELD();
 
 
 	}
 
 
+
+	CO_END;
 }
 
 
@@ -887,8 +911,10 @@ ObjNode* bigArrowhead = NULL;
 
 /**************** PLAY AREA ************************/
 
-static void PlayArea(void)
+static CO_FUNC PlayArea(void)
 {
+	CO_BEGIN;
+
 	/* IF DOING NET GAME THEN WAIT FOR SYNC */
 	//
 	// Need to wait for other players to finish loading art and when
@@ -1000,6 +1026,8 @@ static void PlayArea(void)
 		if (IsBenchmarkRunning() && Benchmark_EndFrame())
 			CleanQuit();
 
+		CO_YIELD();
+
 
 
 			/************************************/
@@ -1024,7 +1052,7 @@ static void PlayArea(void)
 
 		if (GetNewNeedStateAnyP(kNeed_UIPause) || IsCmdQPressed())
 		{
-			DoPaused();
+			CO_CALL(DoPaused());
 		}
 
 			/* CHECK CHEATS */
@@ -1060,7 +1088,7 @@ static void PlayArea(void)
 		if (!gIsSelfRunningDemo)
 		{
 			if (GetNewNeedStateAnyP(kNeed_UIPause))
-				DoPaused();
+				CO_CALL(DoPaused());
 		}
 
 		if (!gIsNetworkClient)						// clients dont need to calc frame rate since its passed to them from host.
@@ -1099,16 +1127,22 @@ static void PlayArea(void)
 	}
 
 	gIsInGame = false;
+
+	CO_END;
 }
 
 
-void FadeOutArea(void)
+CO_FUNC FadeOutArea(void)
 {
+	CO_BEGIN;
+
 			/* FADE OUT */
 
 	gGameView->fadeSound = true;
 	gGameView->fadeOutDuration = .3f;
-	OGL_FadeOutScene(DrawTerrain, DoPlayerTerrainUpdate);		// need to keep supertiles alive
+	CO_CALL(OGL_FadeOutScene(DrawTerrain, DoPlayerTerrainUpdate));		// need to keep supertiles alive
+
+	CO_END;
 }
 
 /******************** MOVE EVERYTHING ************************/
@@ -1626,8 +1660,10 @@ short	i,t,winner;
 /************************************************************/
 
 
-void GameMain(void)
+CO_FUNC GameMain(void)
 {
+	CO_BEGIN;
+
 				/**************/
 				/* BOOT STUFF */
 				/**************/
@@ -1687,12 +1723,12 @@ void GameMain(void)
 		}
 
 		InitArea();
-		PlayArea();
+		CO_CALL(PlayArea());
 		CleanupLevel();
 		gCommandLine.bootToTrack = 0;
 	}
 
-	DoWarmUpScreen();
+	CO_CALL(DoWarmUpScreen());
 	PreloadGameArt();
 	PlaySong(SONG_THEME, true);
 
@@ -1701,7 +1737,7 @@ void GameMain(void)
 
 	if (gDebugMode == 0)		// in debug mode, skip title
 	{
-		DoTitleScreen();
+		CO_CALL(DoTitleScreen());
 	}
 
 
@@ -1710,10 +1746,12 @@ void GameMain(void)
 	while(true)
 	{
 		PlaySong(SONG_THEME, true);
-		DoMainMenuScreen();
+		CO_CALL(DoMainMenuScreen());
 
-		PlayGame();
+		CO_CALL(PlayGame());
 	}
+
+	CO_END;
 }
 
 

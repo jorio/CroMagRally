@@ -650,6 +650,7 @@ void OGL_DrawScene(void (*drawRoutine)(void))
            /* SWAP THE BUFFS */
 
 	Benchmark_TakeScreenshotIfNeeded();
+	InputScript_EndFrame();
 	SDL_GL_SwapWindow(gSDLWindow);					// end render loop
 }
 
