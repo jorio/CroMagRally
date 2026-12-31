@@ -22,6 +22,8 @@ project(${GAME_TARGET}
 option(BUILD_SDL_FROM_SOURCE "Build SDL from source" OFF)
 option(SDL_STATIC "Static link SDL" OFF)
 
+option(USE_GLES2_SHIM "Render with OpenGL ES 2 instead of desktop OpenGL" OFF)
+
 option(SANITIZE "Build with asan/ubsan" OFF)
 
 if(WIN32 OR APPLE)
@@ -134,7 +136,8 @@ add_compile_definitions(
 target_compile_definitions(${GAME_TARGET} PRIVATE
 	HQ_TERRAIN=1
 	ENABLE_LOADING_SCREEN=0
-	GL_SILENCE_DEPRECATION)
+	GL_SILENCE_DEPRECATION
+	USE_GLES2_SHIM=$<BOOL:${USE_GLES2_SHIM}>)
 
 if(NOT MSVC)
 	target_compile_options(${GAME_TARGET} PRIVATE

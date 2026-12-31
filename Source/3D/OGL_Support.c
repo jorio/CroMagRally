@@ -14,7 +14,6 @@
 #include "stb_image.h"
 #include "pillarbox.h"
 #include "benchmark.h"
-#include <SDL3/SDL_opengl.h>
 #include <math.h>
 
 extern SDL_Window*		gSDLWindow;
@@ -362,6 +361,9 @@ static void OGL_CreateDrawContext(void)
 	bool didMakeCurrent = SDL_GL_MakeCurrent(gSDLWindow, gAGLContext);
 	GAME_ASSERT_MESSAGE(didMakeCurrent, SDL_GetError());
 
+#if USE_GLES2_SHIM
+	GLC_Boot();
+#endif
 
 #if 0
 			/* GET OPENGL EXTENSIONS */
