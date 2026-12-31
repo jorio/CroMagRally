@@ -351,7 +351,11 @@ GLuint OGL_TextureMap_Load(void *imageMemory, int width, int height,
 GLuint OGL_TextureMap_LoadImageFile(const char* path, int* width, int* height);
 void OGL_FixColorGamma(OGLColorRGBA* color);
 GLenum _OGL_CheckError(const char* file, int line);
+#if _DEBUG
 #define OGL_CheckError() _OGL_CheckError(__FILE__, __LINE__)
+#else
+static inline GLenum OGL_CheckError(void) { return GL_NO_ERROR; }		// asking the driver for errors is slow, especially in web browsers
+#endif
 
 void OGL_PushState(void);
 void OGL_PopState(void);

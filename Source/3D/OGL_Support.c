@@ -1046,9 +1046,6 @@ void OGL_Texture_SetOpenGLTexture(GLuint textureName)
 	if (OGL_CheckError())
 		DoFatalAlert("OGL_Texture_SetOpenGLTexture: glBindTexture failed!");
 
-
-	glGetError();
-
 	glEnable(GL_TEXTURE_2D);
 }
 
@@ -1178,6 +1175,7 @@ OGLLightDefType	*lights;
 
 /******************** OGL: CHECK ERROR ********************/
 
+#if _DEBUG
 GLenum _OGL_CheckError(const char* file, const int line)
 {
 	GLenum error = glGetError();
@@ -1187,6 +1185,7 @@ GLenum _OGL_CheckError(const char* file, const int line)
 	}
 	return error;
 }
+#endif
 
 
 

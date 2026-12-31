@@ -73,6 +73,10 @@ OGLVector2D	checkToCheck,aim,deltaVec;
 	}
 
 
+	if (gNumCheckpoints <= 0)						// battle arenas don't have any
+		return;
+
+
 			/* GET PLAYER'S MOVEMENT LINE SEGMENT */
 
 	playerFromX = gPlayerInfo[p].objNode->OldCoord.x;

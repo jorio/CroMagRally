@@ -320,6 +320,8 @@ int	i;
 			/* INIT THE DATA */
 
 	geoObj->objectData = *data;									// copy from input data
+	geoObj->objectData.isStatic = false;
+	SDL_memset(&geoObj->objectData.gpuCache, 0, sizeof(GLCMeshCache));
 
 
 		/* INCREASE MATERIAL REFERENCE COUNTS */
@@ -559,7 +561,7 @@ int	numChildren,i;
 
 /******************** MO: DRAW GEOMETRY - VERTEX ARRAY *************************/
 
-void MO_DrawGeometry_VertexArray(const MOVertexArrayData *data)
+void MO_DrawGeometry_VertexArray(MOVertexArrayData *data)
 {
 Boolean		useTexture = false;
 
@@ -675,7 +677,10 @@ use_current:
 
 
 //	glLockArraysEXT(0, data->numPoints);
-	glDrawElements(GL_TRIANGLES,data->numTriangles*3,GL_UNSIGNED_INT,&data->triangles[0]);
+	if (data->isStatic)
+		GLC_DrawElementsCached(data->numTriangles*3, data->triangles[0].vertexIndices, &data->gpuCache);
+	else
+		glDrawElements(GL_TRIANGLES,data->numTriangles*3,GL_UNSIGNED_INT,&data->triangles[0]);
 	if (OGL_CheckError())
 		DoFatalAlert("MO_DrawGeometry_VertexArray: glDrawElements");
 //	glUnlockArraysEXT();
@@ -1043,6 +1048,8 @@ void MO_DisposeObject_Geometry_VertexArray(MOVertexArrayData *data)
 		MO_DisposeObjectReference(data->materials[i]);	// dispose of this object's ref
 	}
 
+	GLC_DisposeMeshCache(&data->gpuCache);
+
 		/* DISPOSE OF VARIOUS ARRAYS */
 
 	if (data->points)
@@ -1112,6 +1119,9 @@ int	i,n,s;
 			/***********************************/
 			/* GET NEW REFERENCES TO MATERIALS */
 			/***********************************/
+
+	outData->isStatic = false;							// the copy is probably going to be modified
+	SDL_memset(&outData->gpuCache, 0, sizeof(outData->gpuCache));
 
 	outData->numMaterials = n = inData->numMaterials;
 
@@ -1498,6 +1508,11 @@ MOVertexArrayObject	*vObj;
 		return;
 
 	numPoints = data->numPoints;					// get # points
+
+			/* THIS MESH IS ANIMATED, SO DON'T KEEP IT ON THE GPU */
+
+	GLC_DisposeMeshCache(&data->gpuCache);
+	data->isStatic = false;
 
 			/* OFFSET THE UV'S */
 

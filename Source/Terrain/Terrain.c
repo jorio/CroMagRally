@@ -363,6 +363,9 @@ int	u,v,i,j;
 		meshPtr->colorsFloat	= nil;
 		meshPtr->triangles 		= triPtr;
 
+		meshPtr->isStatic		= true;
+		SDL_memset(&meshPtr->gpuCache, 0, sizeof(meshPtr->gpuCache));
+
 
 				/* SET UV & COLOR VALUES */
 
@@ -399,7 +402,12 @@ void DisposeSuperTileMemoryList(void)
 			/* NUKE ALL MASTER ARRAYS WHICH WILL FREE UP ALL SUPERTILE MEMORY */
 
 	if (gSuperTileMeshData)
+	{
+		for (int i = 0; i < MAX_SUPERTILES; i++)
+			GLC_DisposeMeshCache(&gSuperTileMeshData[i].gpuCache);
+
 		SafeDisposePtr((Ptr)gSuperTileMeshData);
+	}
 	gSuperTileMeshData = nil;
 
 	if (gSuperTileCoords)
@@ -488,6 +496,8 @@ OGLVector3D			vertexNormalList[NUM_VERTICES_IN_SUPERTILE];
 	meshData 		= gSuperTileMemoryList[superTileNum].meshData;		// get ptr to mesh data
 	triangleList 	= meshData->triangles;								// get ptr to triangle index list
 	vertexPointList = meshData->points;									// get ptr to points list
+
+	GLC_DisposeMeshCache(&meshData->gpuCache);							// we're about to change the mesh
 
 	GAME_ASSERT_MESSAGE(meshData->colorsByte == NULL, "per-vertex colors unsupported in CMR terrain! (byte)");
 	GAME_ASSERT_MESSAGE(meshData->colorsFloat == NULL, "per-vertex colors unsupported in CMR terrain! (float)");
