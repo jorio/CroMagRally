@@ -260,6 +260,15 @@ function onMouseMove() {
 window.addEventListener('mousemove', onMouseMove);
 onMouseMove();
 
+// Lets the canvas bypass a queue in the browser's compositor: 58 instead of 43 fps on a 2010 laptop.
+// Not on phones and tablets, where some browsers flicker. Override with ?desync=1 or ?desync=0.
+const options = new URLSearchParams(location.search);
+const desynchronized = options.has('desync')
+	? options.get('desync') !== '0'
+	: matchMedia('(pointer: fine)').matches;
+canvas.getContext = (type, attributes) =>
+	HTMLCanvasElement.prototype.getContext.call(canvas, type, { ...attributes, desynchronized });
+
 canvas.addEventListener('webglcontextlost', (event) => {
 	event.preventDefault();
 	crash('The browser has reset the graphics. Please reload the page.\nYour progress is saved.');
@@ -306,7 +315,7 @@ async function start() {
 
 	window.Module = {
 		canvas,
-		arguments: new URLSearchParams(location.search).getAll('arg'),
+		arguments: options.getAll('arg'),
 		print: (text) => console.log(text),
 		printErr: (text) => console.warn(text),
 		onAbort: (reason) => crash(`The game has crashed.\n${reason}`),

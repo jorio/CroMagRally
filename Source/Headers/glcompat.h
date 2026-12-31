@@ -101,6 +101,8 @@ void GLC_DrawElements(GLenum mode, GLsizei count, GLenum type, const void* indic
 	#define glColorPointer(n,t,s,p)		GLC_ArrayPointer(GL_COLOR_ARRAY, t, p)
 	#define glDrawElements				GLC_DrawElements
 
+	#define glPixelStorei(pname,param)	((void) 0)		// set once in GLC_Boot
+
 		// The game only ever uses these with values that the shaders assume anyway
 	#define glMaterialfv(face,pname,p)	((void) (p))
 	#define glColorMaterial(face,mode)	((void) 0)
@@ -125,6 +127,8 @@ typedef struct
 	const void*		arrays[4];				// what was uploaded (vertices, normals, UVs, colors)
 	GLintptr		offsets[4];
 	int				numIndices;
+	GLuint			vertexArrayObject;		// 0 if not supported
+	uint32_t		attribs;				// arrays that are enabled in the vertex array object
 } GLCMeshCache;
 
 #if USE_GLES2_SHIM

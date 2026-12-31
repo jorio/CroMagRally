@@ -45,8 +45,7 @@
 		display: none;
 		flex-direction: column;
 		align-items: center;
-		justify-content: center;
-		gap: 20px;
+		overflow: auto;
 		padding: 20px;
 		text-align: center;
 		background: #000a;
@@ -56,6 +55,7 @@
 	}
 	#start, #loading, #message {
 		display: none;
+		margin: auto;			/* (unlike justify-content, this keeps the top reachable if it doesn't fit) */
 	}
 	body.start #start, body.loading:not(.message) #loading, body.message #message {
 		display: block;

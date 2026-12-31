@@ -125,7 +125,13 @@ static float		gCurrentUV[2];
 static uint32_t		gClientStates;				// bit n: array n is enabled
 static const void*	gClientArrays[NUM_ATTRIBS];
 static GLenum		gClientColorType;
-static uint32_t		gAttribsInDriver;
+static uint32_t		gAttribsInDriver;			// for vertex array object 0
+static float		gColorInDriver[4] = { 0, 0, 0, 1 };
+
+static PFNGLGENVERTEXARRAYSPROC		gGenVertexArrays;		// NULL if not supported
+static PFNGLBINDVERTEXARRAYPROC		gBindVertexArray;
+static PFNGLDELETEVERTEXARRAYSPROC	gDeleteVertexArrays;
+static GLuint						gVertexArrayInDriver;
 
 static GLuint		gStreamVertexBuffers[NUM_STREAM_BUFFERS];
 static GLuint		gStreamIndexBuffers[NUM_STREAM_BUFFERS];
@@ -143,6 +149,31 @@ static GLuint			gQuadIndexBuffer;
 
 
 #pragma mark - Boot
+
+		/* SHADERS TO COMPILE AT STARTUP */
+		//
+		// These cover nearly all of the game (most scenes have 1 light).
+		// Any others are compiled when they're needed for the first time.
+		//
+
+#define LIT1 (VARIANT_LIT | (1 << VARIANT_LIGHTS_SHIFT))
+
+static const uint8_t kCommonVariants[] =
+{
+	0,
+	VARIANT_TEXTURE,
+	VARIANT_ALPHA_NOT0,
+	VARIANT_TEXTURE | VARIANT_ALPHA_NOT0,
+	VARIANT_TEXTURE | VARIANT_ALPHA_IS1,
+	LIT1 | VARIANT_TEXTURE,
+	LIT1 | VARIANT_TEXTURE | VARIANT_ALPHA_NOT0,
+	LIT1 | VARIANT_TEXTURE | VARIANT_ALPHA_IS1,
+	LIT1 | VARIANT_TEXTURE | VARIANT_NORMALIZE,
+	LIT1 | VARIANT_TEXTURE | VARIANT_NORMALIZE | VARIANT_ALPHA_NOT0,
+	LIT1 | VARIANT_TEXTURE | VARIANT_NORMALIZE | VARIANT_ALPHA_IS1,
+};
+
+static Program* GetProgram(int variant);
 
 /********************** BOOT ************************/
 
@@ -169,6 +200,22 @@ void GLC_Boot(void)
 	glGenBuffers(1, &gQuadIndexBuffer);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gQuadIndexBuffer);
 	glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(quadIndices), quadIndices, GL_STATIC_DRAW);
+
+			/* VERTEX ARRAY OBJECTS SAVE LOTS OF CALLS (WHICH ARE EXPENSIVE IN WEB BROWSERS) */
+
+	if (SDL_GL_ExtensionSupported("GL_OES_vertex_array_object"))
+	{
+		gGenVertexArrays	= (PFNGLGENVERTEXARRAYSPROC) SDL_GL_GetProcAddress("glGenVertexArraysOES");
+		gBindVertexArray	= (PFNGLBINDVERTEXARRAYPROC) SDL_GL_GetProcAddress("glBindVertexArrayOES");
+		gDeleteVertexArrays	= (PFNGLDELETEVERTEXARRAYSPROC) SDL_GL_GetProcAddress("glDeleteVertexArraysOES");
+		if (!gBindVertexArray || !gDeleteVertexArrays)
+			gGenVertexArrays = NULL;
+	}
+
+			/* COMPILE SHADERS NOW, SO THERE'S NO HICCUP WHEN THEY'RE NEEDED */
+
+	for (size_t i = 0; i < sizeof(kCommonVariants); i++)
+		GetProgram(kCommonVariants[i]);
 }
 
 
@@ -826,30 +873,51 @@ static void PrepareToDraw(uint32_t attribs)
 		}
 	}
 
-			/* ENABLE ARRAYS, OR SET CONSTANTS FOR THE MISSING ONES */
+			/* SET CONSTANTS FOR MISSING ARRAYS */
 
-	if (attribs != gAttribsInDriver)
+	if (!(attribs & (1 << ATTRIB_COLOR)) && 0 != SDL_memcmp(gColorInDriver, gCurrentColor, sizeof(gCurrentColor)))
 	{
-		for (int i = 0; i < NUM_ATTRIBS; i++)
-		{
-			uint32_t bit = 1u << i;
-			if ((attribs ^ gAttribsInDriver) & bit)
-			{
-				if (attribs & bit)
-					glEnableVertexAttribArray(i);
-				else
-					glDisableVertexAttribArray(i);
-			}
-		}
-		gAttribsInDriver = attribs;
-	}
-
-	if (!(attribs & (1 << ATTRIB_COLOR)))
+		SDL_memcpy(gColorInDriver, gCurrentColor, sizeof(gCurrentColor));
 		glVertexAttrib4f(ATTRIB_COLOR, gCurrentColor[0], gCurrentColor[1], gCurrentColor[2], gCurrentColor[3]);
+	}
 	if ((variant & VARIANT_LIT) && !(attribs & (1 << ATTRIB_NORMAL)))
 		glVertexAttrib3f(ATTRIB_NORMAL, 0, 0, 1);
 	if ((variant & VARIANT_TEXTURE) && !(attribs & (1 << ATTRIB_UV)))
 		glVertexAttrib2f(ATTRIB_UV, gCurrentUV[0], gCurrentUV[1]);
+}
+
+/********************** ENABLE ARRAYS ************************/
+
+static void BindVertexArray(GLuint name)
+{
+	if (name != gVertexArrayInDriver)
+	{
+		gVertexArrayInDriver = name;
+		gBindVertexArray(name);
+	}
+}
+
+// Enables or disables arrays in the current vertex array object. Returns the new state.
+static uint32_t FlushAttribs(uint32_t want, uint32_t have)
+{
+	for (int i = 0; i < NUM_ATTRIBS; i++)
+	{
+		uint32_t bit = 1u << i;
+		if ((want ^ have) & bit)
+		{
+			if (want & bit)
+				glEnableVertexAttribArray(i);
+			else
+				glDisableVertexAttribArray(i);
+		}
+	}
+	return want;
+}
+
+static void PrepareToStream(uint32_t attribs)
+{
+	BindVertexArray(0);
+	gAttribsInDriver = FlushAttribs(attribs, gAttribsInDriver);
 }
 
 
@@ -903,7 +971,9 @@ void GLC_End(void)
 	if (gNumImmediateVertices == 0)
 		return;
 
-	PrepareToDraw((1 << ATTRIB_POSITION) | (1 << ATTRIB_UV) | (1 << ATTRIB_COLOR));
+	const uint32_t attribs = (1 << ATTRIB_POSITION) | (1 << ATTRIB_UV) | (1 << ATTRIB_COLOR);
+	PrepareToDraw(attribs);
+	PrepareToStream(attribs);
 
 	gNextStreamBuffer = (gNextStreamBuffer + 1) % NUM_STREAM_BUFFERS;
 	glBindBuffer(GL_ARRAY_BUFFER, gStreamVertexBuffers[gNextStreamBuffer]);
@@ -1051,6 +1121,7 @@ void GLC_DrawElements(GLenum mode, GLsizei count, GLenum type, const void* indic
 	GLintptr offsets[NUM_ATTRIBS];
 
 	PrepareToDraw(gClientStates);
+	PrepareToStream(gClientStates);
 
 	gNextStreamBuffer = (gNextStreamBuffer + 1) % NUM_STREAM_BUFFERS;
 	UploadMesh(gStreamVertexBuffers[gNextStreamBuffer], gStreamIndexBuffers[gNextStreamBuffer], GL_STREAM_DRAW, count, (const GLuint*) indices, offsets);
@@ -1074,6 +1145,27 @@ void GLC_DrawElementsCached(GLsizei count, const GLuint* indices, GLCMeshCache* 
 	{
 		if ((gClientStates & (1 << i)) && cache->arrays[i] != gClientArrays[i])
 			valid = false;
+	}
+
+			/* IF THEY'RE SET UP TOO, THERE'S NOTHING LEFT TO DO */
+
+	if (gGenVertexArrays)
+	{
+		if (valid && cache->attribs == gClientStates)
+		{
+			BindVertexArray(cache->vertexArrayObject);
+			glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, NULL);
+			return;
+		}
+
+		if (!cache->vertexArrayObject)
+			gGenVertexArrays(1, &cache->vertexArrayObject);
+		BindVertexArray(cache->vertexArrayObject);
+		cache->attribs = FlushAttribs(gClientStates, cache->attribs);
+	}
+	else
+	{
+		PrepareToStream(gClientStates);
 	}
 
 	if (valid)
@@ -1105,6 +1197,12 @@ void GLC_DisposeMeshCache(GLCMeshCache* cache)
 	{
 		glDeleteBuffers(1, &cache->vertexBuffer);
 		glDeleteBuffers(1, &cache->indexBuffer);
+	}
+	if (cache->vertexArrayObject)
+	{
+		if (gVertexArrayInDriver == cache->vertexArrayObject)
+			gVertexArrayInDriver = 0;
+		gDeleteVertexArrays(1, &cache->vertexArrayObject);
 	}
 	SDL_memset(cache, 0, sizeof(*cache));
 }
